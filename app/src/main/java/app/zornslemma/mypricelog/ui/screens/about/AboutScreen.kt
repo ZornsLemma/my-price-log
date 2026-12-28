@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavHostController
 import app.zornslemma.mypricelog.BuildConfig
 import app.zornslemma.mypricelog.R
@@ -58,7 +59,7 @@ fun AboutScreen(navController: NavHostController, onViewLegalClick: () -> Unit) 
             TopAppBar(
                 title = { Text(stringResource(R.string.title_about_app_name)) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.navigateUp() }) {
+                    IconButton(onClick = dropUnlessResumed { navController.navigateUp() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Default.ArrowBack,
                             contentDescription = stringResource(R.string.content_description_back),
@@ -173,7 +174,10 @@ fun AboutScreen(navController: NavHostController, onViewLegalClick: () -> Unit) 
             Spacer(modifier = Modifier.height(16.dp))
 
             // Button to legal screen
-            FilledTonalButton(onClick = onViewLegalClick, shape = MaterialTheme.shapes.small) {
+            FilledTonalButton(
+                onClick = dropUnlessResumed { onViewLegalClick() },
+                shape = MaterialTheme.shapes.small,
+            ) {
                 Text(stringResource(R.string.button_view_full_legal_information))
             }
             Spacer(modifier = Modifier.height(fullScreenDialogVerticalBorder))

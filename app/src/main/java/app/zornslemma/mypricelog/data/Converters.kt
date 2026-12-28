@@ -51,4 +51,8 @@ class Converters {
     fun toLoyaltyType(value: Long?): LoyaltyType? {
         return value?.let { LoyaltyType.fromValue(it) }
     }
+
+    @TypeConverter fun toPriority(value: Long): Priority = Priority.fromValue(value)
+
+    @TypeConverter fun fromPriority(priority: Priority): Long = priority.id
 }

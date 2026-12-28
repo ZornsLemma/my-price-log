@@ -47,6 +47,7 @@ fun <T, ID : Comparable<ID>> MyExposedDropdownMenuBox(
     items: List<T>,
     getId: (T) -> ID,
     getItemText: (T) -> String,
+    getItemEnabled: (T) -> Boolean = { true },
     getCollapsedItemText: ((T) -> String)? = null,
     getDividerBetween: ((T, T) -> Boolean)? = null,
     addBottomSpace: Boolean = false,
@@ -69,6 +70,7 @@ fun <T, ID : Comparable<ID>> MyExposedDropdownMenuBox(
             items = items,
             getId = getId,
             getItemText = getItemText,
+            getItemEnabled = getItemEnabled,
             getDividerBetween = getDividerBetween,
             addBottomSpace = addBottomSpace,
         ) {

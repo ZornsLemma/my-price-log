@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.4 - 9 (2026-12-21)
+
+- Add shopping list.
+
+- Re-work internals of home screen data fetching to simplify the code. This may also fix a very rare bug where the home screen gets stuck showing a spinner.
+
+- Be more discreet about disabling controls during "minor" asynchronous database operations on the home screen. We still try to stop the user starting other "significant" activities during them, but we make it a lot less obvious. In particular, we disable items *within* menus, not the menus themselves. In practice database operations are fast enough the user should never even get a chance to notice anything is disabled. Full screen edit dialogs still openly disable everything they can (some controls don't really have a disabled display state) during asynchronous operations.
+
+- Don't propagate changes to the displayed unit price denominator on the edit price and view price history screens back up to the home screen. These take their initial value from the home screen, but changes made on those screens don't affect the home screen.
+
+- Add option to have store selection apply to all collections.
+
+- Fix some minor "double tap navigation" issues.
+
 ## v0.3.4 - 8 (2026-09-28)
 
 - Add French translation by MonsieurSpirale and oleole39. Thanks!

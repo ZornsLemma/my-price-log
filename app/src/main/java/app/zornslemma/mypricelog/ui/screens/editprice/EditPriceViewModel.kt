@@ -14,7 +14,7 @@ import app.zornslemma.mypricelog.data.Source
 import app.zornslemma.mypricelog.data.toDomain
 import app.zornslemma.mypricelog.domain.MeasurementUnit
 import app.zornslemma.mypricelog.domain.Repository
-import app.zornslemma.mypricelog.domain.SettingsRepository
+import app.zornslemma.mypricelog.domain.Settings
 import app.zornslemma.mypricelog.domain.createCurrencyFormat
 import app.zornslemma.mypricelog.ui.common.PersistentUiContent
 import app.zornslemma.mypricelog.ui.common.ValidationRule
@@ -30,17 +30,17 @@ private const val TAG = "EditPriceViewModel"
 
 @Parcelize
 data class EditPriceScreenStaticContent(
+    val settings: Settings,
     val dataSet: DataSet,
     val item: Item,
     val source: Source,
-    val autoUnitPriceDenominator: MeasurementUnit,
+    val initialUnitPriceDenominator: MeasurementUnit?,
     val nonLinearEdit: Boolean,
     val frozenLocale: Locale,
 ) : Parcelable
 
 class EditPriceViewModel(
     private val repository: Repository,
-    val settingsRepository: SettingsRepository,
     savedStateHandle: SavedStateHandle,
     initialEditableContent: EditablePrice?,
     initialStaticContent: EditPriceScreenStaticContent?,

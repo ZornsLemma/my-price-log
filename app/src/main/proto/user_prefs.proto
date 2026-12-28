@@ -9,4 +9,9 @@ message CurrentSelections {
 
   // The selected source ID for each data set ID.
   map<int64, int64> selected_source_id_for_data_set_id = 3;
+
+  // The selected tab on the home screen. We could almost store this in a rememberSaveable() in
+  // the composable that uses it, but that wouldn't survive the user killing the app via the
+  // overview screen.
+  int64 selected_home_screen_tab_index = 4;
 }

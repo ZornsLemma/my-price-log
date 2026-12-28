@@ -1,0 +1,7 @@
+- Aggiunta una lista della spesa (facoltativa).
+
+- Aggiunta un'opzione per applicare la selezione del negozio a tutte le collezioni.
+
+- Le modifiche al denominatore del prezzo unitario visualizzato nelle schermate di modifica del prezzo e di cronologia dei prezzi non vengono più propagate alla schermata principale.
+
+- Piccoli miglioramenti e correzioni di bug.

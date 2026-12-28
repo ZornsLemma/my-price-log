@@ -4,15 +4,23 @@ import android.app.Application
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
 import app.zornslemma.mypricelog.data.AppDatabase
 import app.zornslemma.mypricelog.data.RepositoryImpl
 import app.zornslemma.mypricelog.data.populateDemoData
+import app.zornslemma.mypricelog.domain.SettingsRepository
 import app.zornslemma.mypricelog.domain.dataStore
+import app.zornslemma.mypricelog.ui.common.userPreferencesStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MyApplication : Application() {
+    val environmentManager by lazy { EnvironmentManager() }
+    val dataStore by lazy { applicationContext.dataStore }
+    val settingsRepository by lazy { SettingsRepository(dataStore) }
+    private val prefsFlow by lazy { userPreferencesStore.data }
+
     val repository: RepositoryImpl by lazy {
         val db = AppDatabase.getDatabase(this)
         RepositoryImpl(
@@ -22,6 +30,7 @@ class MyApplication : Application() {
             db.sourceDao(),
             db.priceDao(),
             db.priceHistoryDao(),
+            db.shoppingListEntryDao(),
         )
     }
 
@@ -53,6 +62,7 @@ class MyApplication : Application() {
                         db.openHelper.writableDatabase.execSQL(
                             "INSERT INTO sqlite_sequence (name, seq) VALUES ('item', 2000)"
                         )
+                        setShoppingListEntrySequenceId(db.openHelper.writableDatabase)
                         db.openHelper.writableDatabase.execSQL(
                             "INSERT INTO sqlite_sequence (name, seq) VALUES ('price', 10000)"
                         )
@@ -68,4 +78,8 @@ class MyApplication : Application() {
             }
         }
     }
+}
+
+fun setShoppingListEntrySequenceId(db: SupportSQLiteDatabase) {
+    db.execSQL("INSERT INTO sqlite_sequence (name, seq) VALUES ('shopping_list_entry', 3000)")
 }

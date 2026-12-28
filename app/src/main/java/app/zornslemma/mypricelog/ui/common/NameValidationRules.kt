@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.take
 
 private fun createNameValidationRules(
     existingNameList: List<String>
@@ -38,11 +39,19 @@ private fun createNameValidationRules(
 // integrity of the database. (It might be nice to disable the Save button until the rules load, but
 // this would cause a small unnecessary visual glitch and is also more intrusive to arrange than
 // it's worth.)
+//
+// We take only the first emission (a snapshot) rather than following the database live. The app
+// is single-user with a local database and the edit screen is modal, so the list of names cannot
+// change underneath us while we are editing. The caller excludes the edited item by its original
+// ID, which is 0 for a new item; staying live would instead let the insert from a successful
+// save re-emit the list, and the just-written row would be treated as an "other" item and briefly
+// flagged as a duplicate as the screen closes. Validating against the set as loaded avoids that.
 fun nameValidationRulesFlow(
     otherNameListFlow: Flow<List<String>>,
     viewModelScope: CoroutineScope,
 ): StateFlow<Versioned<out List<ValidationRule<String>>?>> {
     return otherNameListFlow
+        .take(1)
         .map { createNameValidationRules(it) }
         .withVersion()
         .stateIn(

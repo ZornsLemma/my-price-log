@@ -26,13 +26,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import app.zornslemma.mypricelog.R
 import app.zornslemma.mypricelog.data.DataSet
 import app.zornslemma.mypricelog.data.PriceHistory
@@ -45,7 +49,6 @@ import app.zornslemma.mypricelog.ui.components.MyDropdownMenuItem
 import app.zornslemma.mypricelog.ui.components.OverflowMenu
 import app.zornslemma.mypricelog.ui.components.PackPriceAndSizeRow
 import app.zornslemma.mypricelog.ui.components.SharedViewModel
-import app.zornslemma.mypricelog.ui.components.selectUnitPriceDenominator
 import app.zornslemma.mypricelog.ui.components.topAppBarTitle
 import app.zornslemma.mypricelog.ui.screenHorizontalBorder
 import app.zornslemma.mypricelog.ui.screenVerticalBorder
@@ -59,13 +62,13 @@ fun ViewPriceHistoryScreen(
     sharedViewModel: SharedViewModel,
     viewModel: ViewPriceHistoryViewModel,
     requestClose: () -> Unit,
-    requestEditAsNew: (priceHistory: PriceHistory) -> Unit,
+    requestEditAsNew:
+        (priceHistory: PriceHistory, initialUnitPriceDenominator: MeasurementUnit) -> Unit,
 ) {
     val dataSet = viewModel.uiContent.staticContent.dataSet
     val item = viewModel.uiContent.staticContent.item
     val source = viewModel.uiContent.staticContent.source
     val price = viewModel.uiContent.staticContent.price
-    val autoUnitPriceDenominator = viewModel.uiContent.staticContent.autoUnitPriceDenominator
 
     val locale = LocalConfiguration.current.locales[0]
     val zoneId = ZoneId.systemDefault()
@@ -81,12 +84,16 @@ fun ViewPriceHistoryScreen(
             viewModel.generatePriceHistoryDeltaList(priceHistoryList, locale, confirmedAtFormatter)
         }
 
+    var unitPriceDenominator by rememberSaveable {
+        mutableStateOf(viewModel.uiContent.staticContent.initialUnitPriceDenominator)
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = { requestClose() }) {
+                    IconButton(onClick = dropUnlessResumed { requestClose() }) {
                         Icon(
                             Icons.AutoMirrored.Default.ArrowBack,
                             contentDescription = stringResource(R.string.content_description_back),
@@ -138,7 +145,8 @@ fun ViewPriceHistoryScreen(
                                 sharedViewModel,
                                 dataSet,
                                 priceHistoryDelta,
-                                autoUnitPriceDenominator,
+                                unitPriceDenominator,
+                                onUnitPriceDenominatorChange = { unitPriceDenominator = it },
                                 dateFormatter,
                                 timeFormatter,
                             )
@@ -166,10 +174,14 @@ fun ViewPriceHistoryScreen(
                                         Text(stringResource(R.string.menu_item_edit_as_new_price))
                                     },
                                     enabled = price == null || index > 0,
-                                    onClick = {
-                                        requestMenuClose()
-                                        requestEditAsNew(priceHistoryDelta.priceHistory)
-                                    },
+                                    onClick =
+                                        dropUnlessResumed {
+                                            requestMenuClose()
+                                            requestEditAsNew(
+                                                priceHistoryDelta.priceHistory,
+                                                unitPriceDenominator,
+                                            )
+                                        },
                                 )
                             }
                         }
@@ -202,13 +214,11 @@ private fun ItemSourceInfoHistory(
     sharedViewModel: SharedViewModel,
     dataSet: DataSet,
     priceHistoryDelta: PriceHistoryDelta,
-    autoUnitPriceDenominator: MeasurementUnit,
+    unitPriceDenominator: MeasurementUnit,
+    onUnitPriceDenominatorChange: (MeasurementUnit) -> Unit,
     modifiedAtTitleFormatter: DateTimeFormatter,
     modifiedAtSubtitleFormatter: DateTimeFormatter,
 ) {
-    val userUnitPriceDenominator by
-        sharedViewModel.userUnitPriceDenominatorFlow.collectAsStateWithLifecycle()
-
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors =
@@ -238,14 +248,8 @@ private fun ItemSourceInfoHistory(
                     priceHistoryDelta.price!!,
                     priceHistoryDelta.count!!,
                     priceHistoryDelta.quantity!!,
-                    unitPriceDenominator =
-                        selectUnitPriceDenominator(
-                            autoUnitPriceDenominator,
-                            userUnitPriceDenominator,
-                        )!!,
-                    onUnitPriceDenominatorChange = {
-                        sharedViewModel.updateUserUnitPriceDenominator(it)
-                    },
+                    unitPriceDenominator = unitPriceDenominator,
+                    onUnitPriceDenominatorChange = onUnitPriceDenominatorChange,
                     dataSet,
                     AsyncOperationStatus.Idle,
                 )

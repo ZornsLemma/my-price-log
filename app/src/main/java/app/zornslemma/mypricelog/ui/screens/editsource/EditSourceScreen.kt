@@ -32,17 +32,15 @@ import app.zornslemma.mypricelog.R
 import app.zornslemma.mypricelog.data.LoyaltyType
 import app.zornslemma.mypricelog.ui.buttonIconTextSpacing
 import app.zornslemma.mypricelog.ui.common.isNotBusy
-import app.zornslemma.mypricelog.ui.components.FilteredTextField
+import app.zornslemma.mypricelog.ui.components.NotesTextField
 import app.zornslemma.mypricelog.ui.components.RadioButtonGroup
 import app.zornslemma.mypricelog.ui.components.SmallCircularProgressIndicator
 import app.zornslemma.mypricelog.ui.components.ValidatedFilteredTextField
 import app.zornslemma.mypricelog.ui.components.ValidatedNumericTextField
-import app.zornslemma.mypricelog.ui.components.createOnCandidateValueChangeMaxLength
 import app.zornslemma.mypricelog.ui.components.generaledit.GeneralEditAndDeleteScreen
 import app.zornslemma.mypricelog.ui.components.keyboardCapitalization
 import app.zornslemma.mypricelog.ui.components.rememberSyncedTextFieldValue
 import app.zornslemma.mypricelog.ui.components.topAppBarTitle
-import app.zornslemma.mypricelog.ui.maxNotesLength
 import app.zornslemma.mypricelog.ui.maxSourceNameLength
 
 @Composable
@@ -85,7 +83,7 @@ fun EditSourceScreen(viewModel: EditSourceViewModel, requestClose: (Long?) -> Un
         requestClose = requestClose,
         deleteConfirmationDetails =
             if (!showDeleteConfirmDialog) null
-            else Triple(isSimpleDelete, { Text(dialogTitle) }, { Text(dialogSubtitle) }),
+            else Triple(isSimpleDelete, dialogTitle, dialogSubtitle),
         performDelete = { viewModel.performDelete() },
         onDeleteConfirmDismissRequest = { showDeleteConfirmDialog = false },
     ) { showDeleteSpinner ->
@@ -184,19 +182,12 @@ fun EditSourceScreen(viewModel: EditSourceViewModel, requestClose: (Long?) -> Un
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        var notes by rememberSyncedTextFieldValue(editableSource.notes)
-        FilteredTextField(
-            label = { Text(stringResource(R.string.label_notes)) },
-            keyboardOptions =
-                KeyboardOptions(keyboardCapitalization(R.string.keyboard_capitalization_notes)),
-            value = notes,
-            onCandidateValueChange = createOnCandidateValueChangeMaxLength(maxNotesLength),
+        NotesTextField(
+            modelState = editableSource.notes,
             onValueChange = {
-                notes = it
                 viewModel.setUiContentEditableSource(editableSource.copy(notes = it.text))
             },
             enabled = saveStatus.isNotBusy(),
-            modifier = Modifier.fillMaxWidth(),
         )
 
         if (originalSource.id != 0L) {

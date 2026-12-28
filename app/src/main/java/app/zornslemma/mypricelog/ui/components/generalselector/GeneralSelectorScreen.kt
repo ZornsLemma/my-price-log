@@ -5,9 +5,11 @@ package app.zornslemma.mypricelog.ui.components.generalselector
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,8 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -30,16 +30,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavHostController
 import app.zornslemma.mypricelog.R
 import app.zornslemma.mypricelog.ui.common.rememberSortedByLocale
-import app.zornslemma.mypricelog.ui.components.FilteredTextField
-import app.zornslemma.mypricelog.ui.components.createOnCandidateValueChangeMaxLength
-import app.zornslemma.mypricelog.ui.maxSearchLength
-import app.zornslemma.mypricelog.ui.screenHorizontalBorder
+import app.zornslemma.mypricelog.ui.components.SearchTextField
+import app.zornslemma.mypricelog.ui.dummyListItemHeightForFloatingActionButton
 import app.zornslemma.mypricelog.ui.screenVerticalBorder
 
 // ENHANCE: Unlike other re-usable composables in this app, here we pass the actual T to
@@ -88,7 +85,7 @@ fun <T> GeneralSelectorScreen(
             TopAppBar(
                 title = title,
                 navigationIcon = {
-                    IconButton(onClick = { navController.navigateUp() }) {
+                    IconButton(onClick = dropUnlessResumed { navController.navigateUp() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Default.ArrowBack,
                             contentDescription = stringResource(R.string.content_description_back),
@@ -100,12 +97,12 @@ fun <T> GeneralSelectorScreen(
         floatingActionButton = floatingActionButton,
     ) { innerPadding ->
         Column(
-            // We apply innerPadding and a vertical screenBorder but no horizontal padding here so
-            // the list can be edge-to-edge. The individual list items still have horizontal padding
+            // We apply innerPadding and screenVerticalBorder but no horizontal padding here so the
+            // list can be edge-to-edge. The individual list items still have horizontal padding
             // between the screen edge and their text, but e.g. the ripple effect on click goes
-            // right to the edge of the screen, which I think is how MD3 likes it. The vertical
-            // screenBorder padding is arguably unnecessary, but although mostly invisible (in
-            // practice the background colour of the top app bar and the screen content are the
+            // right to the edge of the screen, which I think is how MD3 likes it. The
+            // screenVerticalBorder padding is arguably unnecessary, but although mostly invisible
+            // (in practice the background colour of the top app bar and the screen content are the
             // same), it adds some consistency - particularly when the search field is present -
             // with the vertical spacing on other screens.
             //
@@ -122,34 +119,10 @@ fun <T> GeneralSelectorScreen(
             // the substring, rather than just showing an empty list.
             if (showSearch) {
                 val searchString by stateHolder.searchStringFlow.collectAsStateWithLifecycle()
-                FilteredTextField(
+                SearchTextField(
                     value = searchString,
-                    onCandidateValueChange = createOnCandidateValueChangeMaxLength(maxSearchLength),
                     onValueChange = { stateHolder.searchStringFlow.value = it },
-                    label = { Text(stringResource(R.string.label_search)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = stringResource(R.string.content_description_search),
-                            // tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription =
-                                stringResource(R.string.content_description_clear_search_text),
-                            modifier =
-                                Modifier.clickable {
-                                    stateHolder.searchStringFlow.value = TextFieldValue("")
-                                },
-                        )
-                    },
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .padding(horizontal = screenHorizontalBorder)
-                            .padding(bottom = 8.dp),
-                    singleLine = true,
+                    onClearClick = { stateHolder.searchStringFlow.value = TextFieldValue("") },
                 )
             }
 
@@ -160,6 +133,14 @@ fun <T> GeneralSelectorScreen(
                         GeneralSelectorScreenListItem(
                             name = getName(item),
                             onItemSelected = dropUnlessResumed { onItemSelected(item) },
+                        )
+                    }
+
+                    item(key = "final_spacer") {
+                        Spacer(
+                            Modifier.height(
+                                dummyListItemHeightForFloatingActionButton - screenVerticalBorder
+                            )
                         )
                     }
                 }
@@ -173,10 +154,10 @@ fun <T> GeneralSelectorScreen(
     }
 }
 
-// This is only used once and I'd like to inline it, as if anything it obfuscates what's happening
-// rather than simplifying the code. But inlining causes problems with dropUnlessResumed and the
-// possible workarounds feel worse than just keeping this function.
+// It's tempting to inline this, as if anything it obfuscates what's happening rather than
+// simplifying the code. But inlining causes problems with dropUnlessResumed and the possible
+// workarounds feel worse than just keeping this function.
 @Composable
-private fun GeneralSelectorScreenListItem(name: String, onItemSelected: () -> Unit) {
+fun GeneralSelectorScreenListItem(name: String, onItemSelected: () -> Unit) {
     ListItem(headlineContent = { Text(name) }, modifier = Modifier.clickable { onItemSelected() })
 }

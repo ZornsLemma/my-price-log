@@ -14,8 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,21 +37,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.zornslemma.mypricelog.R
 import app.zornslemma.mypricelog.debug.debugDelay
 import app.zornslemma.mypricelog.debug.debugThrow
 import app.zornslemma.mypricelog.ui.common.AsyncOperationStatus
+import app.zornslemma.mypricelog.ui.common.AsyncOperationStatusManager
 import app.zornslemma.mypricelog.ui.common.isNotBusy
+import app.zornslemma.mypricelog.ui.common.runAsyncOperation
 import app.zornslemma.mypricelog.ui.components.AsyncOperationErrorAlertDialog
+import app.zornslemma.mypricelog.ui.components.ConfirmDialog
 import app.zornslemma.mypricelog.ui.components.SmallCircularProgressIndicator
 import app.zornslemma.mypricelog.ui.fullScreenDialogHorizontalBorder
 import app.zornslemma.mypricelog.ui.fullScreenDialogVerticalBorder
-import app.zornslemma.mypricelog.ui.spinnerDelayMillis
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.launch
+
+private const val TAG = "GeneralEditScreen"
 
 @Composable
 fun GeneralEditScreen(
@@ -61,7 +64,12 @@ fun GeneralEditScreen(
     performSave: suspend () -> Long,
     onIdle: () -> Unit,
     requestClose: (Long?) -> Unit,
-    content: @Composable () -> Unit,
+    useBackNavigationIcon: Boolean = false,
+    useVerticalScroll: Boolean = true,
+    showSave: Boolean = true,
+    horizontalPadding: Dp = fullScreenDialogHorizontalBorder,
+    verticalPadding: Dp = fullScreenDialogVerticalBorder,
+    content: @Composable ((() -> Unit)) -> Unit,
 ) {
     val saveStatus by stateHolder.asyncOperationStatus.collectAsStateWithLifecycle()
     val isNotBusy = saveStatus.isNotBusy()
@@ -106,50 +114,39 @@ fun GeneralEditScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        // We use buffer() here because we want to update() while we are already collecting; we
-        // might get a deadlock otherwise.
-        stateHolder.asyncOperationStatus.events.buffer().collect { event ->
-            when (event) {
-                AsyncOperationStatus.Busy -> {
-                    // We expect the operation to complete quickly so we don't want the visual
-                    // distraction of a progress indicator appearing straight away. Let the progress
-                    // indicator kick in after a short delay if we're still here waiting.
-                    delay(spinnerDelayMillis)
-                    // The state might not be busy any more, so check first before updating to avoid
-                    // a race condition.
-                    if (stateHolder.asyncOperationStatus.state.value == AsyncOperationStatus.Busy) {
-                        stateHolder.asyncOperationStatus.update(AsyncOperationStatus.BusyForAWhile)
-                    }
-                }
+    AsyncOperationStatusManager(
+        stateHolder.asyncOperationStatus,
+        onIdle = {
+            saving = false
+            onIdle()
+        },
+        onSuccess = {
+            // We don't update asyncOperationStatus to Idle, because we're going to leave the screen
+            // and we don't want to re-enable the controls for a few milliseconds first.
+            id ->
+            requestCloseDebounced(id)
+        },
+        onError = { message -> showErrorDialogMessage = message },
+    )
 
-                else -> {}
-            }
-        }
-    }
+    val verticalScrollModifier =
+        if (useVerticalScroll) Modifier.verticalScroll(scrollState) else Modifier
 
-    LaunchedEffect(Unit) {
-        // We use buffer here because we want to update() in the error case while we are
-        // already collecting; we get a deadlock otherwise.
-        stateHolder.asyncOperationStatus.events.buffer().collect { event ->
-            when (event) {
-                AsyncOperationStatus.Idle -> {
-                    saving = false
-                    onIdle()
-                }
-
-                is AsyncOperationStatus.Success -> {
-                    requestCloseDebounced(event.id)
-                }
-
-                is AsyncOperationStatus.Error -> {
-                    stateHolder.asyncOperationStatus.update(AsyncOperationStatus.Idle)
-                    showErrorDialogMessage = event.message
-                }
-
-                else -> {}
-            }
-        }
+    fun requestSave() {
+        // We could check isDirty here and just dismiss without saving if
+        // there's nothing to save, but it's probably best (given there's no
+        // history table which would get bloated) just to save regardless.
+        stateHolder.saveAttempted = true
+        runGeneralEditScreenOperation(
+            stateHolder = stateHolder,
+            coroutineScope = coroutineScope,
+            isSafeToPerform = validateForSave,
+            perform = {
+                saving = true
+                debugDelay()
+                performSave()
+            },
+        )
     }
 
     Scaffold(
@@ -159,41 +156,29 @@ fun GeneralEditScreen(
                 navigationIcon = {
                     IconButton(enabled = isNotBusy, onClick = { requestDismiss() }) {
                         Icon(
-                            Icons.Default.Close,
-                            contentDescription = stringResource(R.string.content_description_close),
+                            if (useBackNavigationIcon) Icons.AutoMirrored.Default.ArrowBack
+                            else Icons.Default.Close,
+                            contentDescription =
+                                if (useBackNavigationIcon)
+                                    stringResource(R.string.content_description_back)
+                                else stringResource(R.string.content_description_close),
                         )
                     }
                 },
                 title = title,
                 actions = {
-                    TextButton(
-                        enabled = isNotBusy,
-                        onClick = {
-                            // We could check isDirty here and just dismiss without saving if
-                            // there's nothing to save, but it's probably best (given there's no
-                            // history table which would get bloated) just to save regardless.
-                            stateHolder.saveAttempted = true
-                            runGeneralEditScreenOperation(
-                                stateHolder = stateHolder,
-                                coroutineScope = coroutineScope,
-                                isSafeToPerform = validateForSave,
-                                perform = {
-                                    saving = true
-                                    debugDelay()
-                                    performSave()
-                                },
-                            )
-                        },
-                    ) {
-                        // We do get rid of the spinner when we reach "success"; this might cause a
-                        // small but legitimate visual glitch as the disabled "Save" button
-                        // re-enables, but it feels confusing to close while showing the spinner,
-                        // since it might suggest to the user we *haven't* finished but are for some
-                        // reason closing anyway.
-                        if (saving && saveStatus == AsyncOperationStatus.BusyForAWhile) {
-                            SmallCircularProgressIndicator()
-                        } else {
-                            Text(stringResource(R.string.button_save))
+                    if (showSave) {
+                        TextButton(enabled = isNotBusy, onClick = { requestSave() }) {
+                            // We do get rid of the spinner when we reach "success"; this might
+                            // cause a small but legitimate visual glitch as the disabled "Save"
+                            // button re-enables, but it feels confusing to close while showing the
+                            // spinner, since it might suggest to the user we *haven't* finished
+                            // but are for some reason closing anyway.
+                            if (saving && saveStatus == AsyncOperationStatus.BusyForAWhile) {
+                                SmallCircularProgressIndicator()
+                            } else {
+                                Text(stringResource(R.string.button_save))
+                            }
                         }
                     }
                 },
@@ -209,8 +194,8 @@ fun GeneralEditScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
-                    .padding(horizontal = fullScreenDialogHorizontalBorder)
-                    .verticalScroll(scrollState)
+                    .padding(horizontal = horizontalPadding)
+                    .then(verticalScrollModifier)
                     .imePadding()
         ) {
             // The two vertical spacers here are to create a vertical border which we *can* draw
@@ -223,28 +208,21 @@ fun GeneralEditScreen(
             // practice the top app bar's background and the content's background are the same, so
             // it isn't normally that noticeable either way. You can see the difference more easily
             // by using a non-standard background for the dialog.)
-            Spacer(modifier = Modifier.height(fullScreenDialogVerticalBorder))
-            content()
-            Spacer(modifier = Modifier.height(fullScreenDialogVerticalBorder))
+            Spacer(modifier = Modifier.height(verticalPadding))
+            content(::requestSave)
+            Spacer(modifier = Modifier.height(verticalPadding))
         }
     }
 
     if (showConfirmDiscardDialog) {
         // I copied the wording of this dialog directly from a screenshot in the M3 documentation.
-        AlertDialog(
-            title = { Text(stringResource(R.string.title_discard_unsaved_changes)) },
-            text = { Text(stringResource(R.string.message_unsaved_changes)) },
+        ConfirmDialog(
+            title = stringResource(R.string.title_discard_unsaved_changes),
+            text = stringResource(R.string.message_unsaved_changes),
+            dismissButtonLabel = stringResource(R.string.button_keep_editing),
+            confirmButtonLabel = stringResource(R.string.button_discard),
             onDismissRequest = { showConfirmDiscardDialog = false },
-            dismissButton = {
-                TextButton(onClick = { showConfirmDiscardDialog = false }) {
-                    Text(stringResource(R.string.button_keep_editing))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { requestCloseDebounced(null) }) {
-                    Text(stringResource(R.string.button_discard))
-                }
-            },
+            onConfirmRequest = { requestCloseDebounced(null) },
         )
     }
 
@@ -270,21 +248,15 @@ fun runGeneralEditScreenOperation(
     isSafeToPerform: suspend () -> Boolean,
     perform: suspend () -> Long?,
 ) {
-    coroutineScope.launch {
-        if (isSafeToPerform()) {
-            stateHolder.asyncOperationStatus.update(AsyncOperationStatus.Busy)
-            try {
-                debugThrow()
-                val id = perform()
-                debugDelay()
-                stateHolder.asyncOperationStatus.update(AsyncOperationStatus.Success(id))
-            } catch (e: Exception) {
-                stateHolder.asyncOperationStatus.update(
-                    AsyncOperationStatus.Error(
-                        "runGeneralEditScreenOperation failed: ${e.toString()}"
-                    )
-                )
-            }
-        }
+    coroutineScope.runAsyncOperation(
+        TAG,
+        "runGeneralEditScreenOperation",
+        stateHolder.asyncOperationStatus,
+        isSafeToPerform,
+    ) {
+        debugThrow()
+        val id = perform()
+        debugDelay()
+        AsyncOperationStatus.Success(id)
     }
 }

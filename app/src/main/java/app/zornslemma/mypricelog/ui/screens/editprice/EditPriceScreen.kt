@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,21 +46,17 @@ import app.zornslemma.mypricelog.domain.calculateFriendlyUnitPriceDenominator
 import app.zornslemma.mypricelog.domain.getRelevantMeasurementUnits
 import app.zornslemma.mypricelog.ui.common.AsyncOperationStatus
 import app.zornslemma.mypricelog.ui.common.isNotBusy
-import app.zornslemma.mypricelog.ui.components.FilteredTextField
 import app.zornslemma.mypricelog.ui.components.LabeledItem
 import app.zornslemma.mypricelog.ui.components.LabelledSwitch
 import app.zornslemma.mypricelog.ui.components.MyExposedDropdownMenuBox
+import app.zornslemma.mypricelog.ui.components.NotesTextField
 import app.zornslemma.mypricelog.ui.components.SharedViewModel
 import app.zornslemma.mypricelog.ui.components.UnitPriceField
 import app.zornslemma.mypricelog.ui.components.ValidatedNumericTextField
-import app.zornslemma.mypricelog.ui.components.createOnCandidateValueChangeMaxLength
 import app.zornslemma.mypricelog.ui.components.generaledit.GeneralEditScreen
-import app.zornslemma.mypricelog.ui.components.keyboardCapitalization
 import app.zornslemma.mypricelog.ui.components.rememberSyncedTextFieldValue
-import app.zornslemma.mypricelog.ui.components.selectUnitPriceDenominator
 import app.zornslemma.mypricelog.ui.components.textOrNull
 import app.zornslemma.mypricelog.ui.components.topAppBarTitle
-import app.zornslemma.mypricelog.ui.maxNotesLength
 import app.zornslemma.mypricelog.ui.nonBreakingSpace
 import java.text.DecimalFormatSymbols
 import java.util.Locale
@@ -77,7 +74,6 @@ fun EditPriceScreen(
     val dataSet = viewModel.uiContent.staticContent.dataSet
     val item = viewModel.uiContent.staticContent.item
     val source = viewModel.uiContent.staticContent.source
-    val autoUnitPriceDenominator = viewModel.uiContent.staticContent.autoUnitPriceDenominator
     val nonLinearEdit = viewModel.uiContent.staticContent.nonLinearEdit
     val locale = viewModel.uiContent.staticContent.frozenLocale
 
@@ -137,7 +133,7 @@ fun EditPriceScreen(
             originalPrice,
             editablePrice,
             dataSet,
-            autoUnitPriceDenominator,
+            viewModel.uiContent.staticContent.initialUnitPriceDenominator,
             nonLinearEdit,
             locale,
             saveStatus,
@@ -167,18 +163,9 @@ fun EditPriceScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // ENHANCE: Can/should I do something to scroll the screen when focus enters this and the
-        // caret is half-hidden?
-        var notes by rememberSyncedTextFieldValue(editablePrice.notes)
-        FilteredTextField(
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.label_notes)) },
-            keyboardOptions =
-                KeyboardOptions(keyboardCapitalization(R.string.keyboard_capitalization_notes)),
-            value = notes,
-            onCandidateValueChange = createOnCandidateValueChangeMaxLength(maxNotesLength),
+        NotesTextField(
+            modelState = editablePrice.notes,
             onValueChange = {
-                notes = it
                 viewModel.setUiContentEditablePrice(editablePrice.copy(notes = it.text))
             },
             enabled = saveStatus.isNotBusy(),
@@ -248,13 +235,7 @@ private fun EditPriceScreenPrice(
         )
     }
 
-    // During the first composition we mostly assume minorUnitPriceEntry is false, but we special
-    // case the initial value of packPrice so we have an empty TextField which doesn't make it
-    // obvious if a subsequent composition with minorUnitPriceEntry true causes the textAlign
-    // setting to change.
-    val actualMinorUnitPriceEntry by
-        viewModel.settingsRepository.minorUnitPriceEntryFlow.collectAsStateWithLifecycle(null)
-    val minorUnitPriceEntry = actualMinorUnitPriceEntry ?: false
+    val minorUnitPriceEntry = uiContent.staticContent.settings.minorUnitPriceEntry
 
     // editablePrice.price is always in standard "decimal string" format ("3.14"), whatever price
     // entry mode is in use. packPrice uses the natural representation for the current price entry
@@ -263,16 +244,14 @@ private fun EditPriceScreenPrice(
     // - in minor unit mode it is a string of digits with an implicit decimal point
     // We can round-trip losslessly between the two formats using toFixedDecimalTextFieldValue() and
     // formatFixedDecimals().
-    var packPrice by
-        remember(actualMinorUnitPriceEntry) {
-            mutableStateOf(
-                when (actualMinorUnitPriceEntry) {
-                    null -> TextFieldValue()
-                    false -> TextFieldValue(editablePrice.price)
-                    true -> toFixedDecimalTextFieldValue(editablePrice.price)
-                }
-            )
-        }
+    var packPrice by remember {
+        mutableStateOf(
+            when (minorUnitPriceEntry) {
+                false -> TextFieldValue(editablePrice.price)
+                true -> toFixedDecimalTextFieldValue(editablePrice.price)
+            }
+        )
+    }
 
     // In minor unit price entry mode, we show an empty value as "0.00". The validation rules see
     // this as an empty value because they work with editablePrice.price, and this is probably for
@@ -481,7 +460,7 @@ fun EditPriceScreenUnitPriceRow(
     originalPrice: EditablePrice,
     editablePrice: EditablePrice,
     dataSet: DataSet,
-    autoUnitPriceDenominator: MeasurementUnit,
+    initialUnitPriceDenominator: MeasurementUnit?,
     nonLinearEdit: Boolean,
     locale: Locale,
     saveStatus: AsyncOperationStatus,
@@ -497,9 +476,6 @@ fun EditPriceScreenUnitPriceRow(
     // app feel laggy.
 
     Row(modifier = Modifier.fillMaxWidth()) {
-        val userUnitPriceDenominator by
-            sharedViewModel.userUnitPriceDenominatorFlow.collectAsStateWithLifecycle()
-
         // If we're adding a new price we obviously don't have an original unit price. We also
         // don't really have one if this is a non-linear edit. We could in theory take the
         // current price if there is one, but I'm not sure it's particularly useful.
@@ -507,39 +483,33 @@ fun EditPriceScreenUnitPriceRow(
         // show here.
         val haveOriginalUnitPrice = originalPrice.id != 0L && !nonLinearEdit
 
+        myRequire((!haveOriginalUnitPrice) || (initialUnitPriceDenominator != null)) {
+            "Must have an initial unit price denominator if we have an original unit price"
+        }
+
+        var userUnitPriceDenominator by rememberSaveable {
+            mutableStateOf(initialUnitPriceDenominator)
+        }
+
         val originalUnitPrice =
-            if (!haveOriginalUnitPrice) null
-            else
-                originalPrice
-                    .unitPrice(locale)
-                    ?.withDenominator(
-                        selectUnitPriceDenominator(
-                            autoUnitPriceDenominator,
-                            userUnitPriceDenominator,
-                        )
-                    )
+            if (!haveOriginalUnitPrice) null else originalPrice.unitPrice(locale)
+
         val newUnitPrice = editablePrice.unitPrice(locale)
         val currentUnitPriceDenominator =
             remember(
                 userUnitPriceDenominator,
-                originalUnitPrice,
                 newUnitPrice,
                 dataSet,
                 editablePrice.measurementUnit,
             ) {
-                if (userUnitPriceDenominator != null) userUnitPriceDenominator!!
-                else {
-                    originalUnitPrice?.denominator
-                        ?: if (newUnitPrice != null) {
-                            calculateFriendlyUnitPriceDenominator(
-                                dataSet,
-                                editablePrice.measurementUnit,
-                                listOf(newUnitPrice),
-                            )
-                        } else {
-                            null
-                        }
-                }
+                if (userUnitPriceDenominator != null) userUnitPriceDenominator
+                else if (newUnitPrice != null) {
+                    calculateFriendlyUnitPriceDenominator(
+                        dataSet,
+                        editablePrice.measurementUnit,
+                        listOf(newUnitPrice),
+                    )
+                } else null
             }
 
         @Composable
@@ -550,18 +520,22 @@ fun EditPriceScreenUnitPriceRow(
                 enabled = saveStatus.isNotBusy(),
                 label = label,
                 modifier = Modifier.weight(3f),
-                onItemSelected = { sharedViewModel.updateUserUnitPriceDenominator(it) },
+                onItemSelected = { userUnitPriceDenominator = it },
             )
         }
 
         if (originalUnitPrice != null) {
             LocalUnitPriceField(
+                // !! is justified because our caller (as verified via myRequire() above) will have
+                // supplied an initialUnitPriceDenominator if we have an originalUnitPrice.
                 unitPrice = originalUnitPrice.withDenominator(currentUnitPriceDenominator!!),
                 label = stringResource(R.string.label_existing_unit_price),
             )
         }
 
         LocalUnitPriceField(
+            // !! is justified because the remember above will give a non-null value if newUnitPrice
+            // is non-null.
             unitPrice = newUnitPrice?.withDenominator(currentUnitPriceDenominator!!),
             label =
                 stringResource(
@@ -581,7 +555,7 @@ fun EditPriceScreenUnitPriceRow(
                 } else {
                     val ratio =
                         newUnitPrice.withDenominator(baseUnit).numerator /
-                            originalUnitPrice!!.withDenominator(baseUnit).numerator
+                            originalUnitPrice.withDenominator(baseUnit).numerator
                     val relativeChange = (ratio - 1)
                     // ENHANCE: It might be nice to colour code the percentage change, e.g. red for
                     // positive (bad) and green for negative (good). However, elsewhere we would

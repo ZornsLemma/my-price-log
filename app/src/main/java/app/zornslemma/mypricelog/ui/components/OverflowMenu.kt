@@ -17,7 +17,7 @@ import app.zornslemma.mypricelog.R
 @Composable
 fun OverflowMenu(
     enabled: Boolean = true,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     content: @Composable (requestMenuClose: () -> Unit) -> Unit,
 ) {
     var menuExpanded by rememberSaveable { mutableStateOf(false) }

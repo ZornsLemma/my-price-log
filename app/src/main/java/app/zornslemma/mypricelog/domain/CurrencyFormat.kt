@@ -5,7 +5,6 @@ import app.zornslemma.mypricelog.data.DataSet
 import app.zornslemma.mypricelog.ui.common.ValidationRule
 import app.zornslemma.mypricelog.ui.common.formatPrice
 import app.zornslemma.mypricelog.ui.components.numericValidationRules
-import java.text.NumberFormat
 import java.util.Currency
 import java.util.Locale
 
@@ -70,7 +69,9 @@ private fun splitAroundDigits(input: String): Pair<String, String> {
 // For some currencies defaultFractionDigits doesn't match what users likely expect in the context
 // of shopping.
 val Currency.effectiveFractionDigits: Int
-    get() = when (currencyCode) {
-        "COP" -> 0
-        "IDR" -> 0
-        else -> defaultFractionDigits}
+    get() =
+        when (currencyCode) {
+            "COP" -> 0
+            "IDR" -> 0
+            else -> defaultFractionDigits
+        }

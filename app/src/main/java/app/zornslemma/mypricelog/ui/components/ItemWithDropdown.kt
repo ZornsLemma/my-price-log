@@ -30,6 +30,7 @@ fun <T, ID : Comparable<ID>> ItemWithDropdown(
     items: List<T>,
     getId: (T) -> ID,
     getItemText: (T) -> String,
+    getItemEnabled: (T) -> Boolean = { true },
     getDividerBetween: ((T, T) -> Boolean)? = null,
     @Suppress("unused") addBottomSpace: Boolean = false,
     content: @Composable (expanded: Boolean) -> Unit,
@@ -82,6 +83,7 @@ fun <T, ID : Comparable<ID>> ItemWithDropdown(
                         expanded = false
                         @Suppress("KotlinConstantConditions") onExpand(expanded)
                     },
+                    enabled = getItemEnabled(item),
                 )
             }
 

@@ -52,8 +52,9 @@ class EditDataSetViewModel(
                     combine(
                         repository.countItemsForDataSet(dataSetId),
                         repository.countSourcesForDataSet(dataSetId),
-                    ) { itemReferenceCount, sourceReferenceCount ->
-                        itemReferenceCount + sourceReferenceCount
+                        repository.countShoppingListEntriesForDataSet(dataSetId),
+                    ) { itemReferenceCount, sourceReferenceCount, shoppingListEntryReferenceCount ->
+                        itemReferenceCount + sourceReferenceCount + shoppingListEntryReferenceCount
                     }
                 }
             }

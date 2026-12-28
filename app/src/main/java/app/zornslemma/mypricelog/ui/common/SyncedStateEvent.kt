@@ -15,12 +15,20 @@ class SyncedStateEvent<T>(initialState: T) {
     private val _state = MutableStateFlow(initialState)
     private val _events = MutableSharedFlow<T>(extraBufferCapacity = 1)
 
+    var synchronousState: T = initialState
+        private set
+
     val state: StateFlow<T> = _state
     val events: SharedFlow<T> = _events
 
     @Composable fun collectAsStateWithLifecycle(): State<T> = _state.collectAsStateWithLifecycle()
 
+    fun synchronousUpdate(value: T) {
+        synchronousState = value
+    }
+
     suspend fun update(value: T) {
+        synchronousState = value
         _state.value = value
         _events.emit(value)
     }

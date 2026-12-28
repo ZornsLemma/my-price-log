@@ -1,8 +1,5 @@
 package app.zornslemma.mypricelog.ui.components.generaledit
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +11,7 @@ import app.zornslemma.mypricelog.R
 import app.zornslemma.mypricelog.debug.debugDelay
 import app.zornslemma.mypricelog.debug.debugThrow
 import app.zornslemma.mypricelog.ui.common.AsyncOperationStatus
+import app.zornslemma.mypricelog.ui.components.ConfirmDialog
 import app.zornslemma.mypricelog.ui.components.WarningIcon
 
 @Composable
@@ -25,7 +23,7 @@ fun GeneralEditAndDeleteScreen(
     performSave: suspend () -> Long,
     onIdle: () -> Unit,
     requestClose: (Long?) -> Unit,
-    deleteConfirmationDetails: Triple<Boolean, @Composable () -> Unit, @Composable () -> Unit>?,
+    deleteConfirmationDetails: Triple<Boolean, String, String>?,
     performDelete: suspend () -> Unit,
     onDeleteConfirmDismissRequest: () -> Unit,
     content: @Composable (showDeleteSpinner: Boolean) -> Unit,
@@ -55,7 +53,7 @@ fun GeneralEditAndDeleteScreen(
         val dialogText = deleteConfirmationDetails.third
 
         val contentDescriptionWarning = stringResource(R.string.content_description_warning)
-        AlertDialog(
+        ConfirmDialog(
             icon =
                 if (isSimpleDelete) null
                 else {
@@ -63,34 +61,23 @@ fun GeneralEditAndDeleteScreen(
                 },
             title = dialogTitle,
             text = dialogText,
+            confirmButtonLabel = stringResource(R.string.button_delete),
             onDismissRequest = { onDeleteConfirmDismissRequest() },
-            dismissButton = {
-                TextButton(onClick = { onDeleteConfirmDismissRequest() }) {
-                    Text(stringResource(R.string.button_cancel))
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteConfirmDismissRequest()
-                        runGeneralEditScreenOperation(
-                            stateHolder = stateHolder,
-                            coroutineScope = coroutineScope,
-                            isSafeToPerform = { true },
-                            perform = {
-                                deleting = true
-                                debugDelay()
-                                debugThrow()
-                                performDelete()
-                                // We return null since we don't want to change the selected entity
-                                // on the home screen.
-                                null
-                            },
-                        )
-                    }
-                ) {
-                    Text(stringResource(R.string.button_delete))
-                }
+            onConfirmRequest = {
+                runGeneralEditScreenOperation(
+                    stateHolder = stateHolder,
+                    coroutineScope = coroutineScope,
+                    isSafeToPerform = { true },
+                    perform = {
+                        deleting = true
+                        debugDelay()
+                        debugThrow()
+                        performDelete()
+                        // We return null since we don't want to change the selected entity
+                        // on the home screen.
+                        null
+                    },
+                )
             },
         )
     }

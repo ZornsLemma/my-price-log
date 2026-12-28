@@ -11,6 +11,27 @@ const val bulletPoint = "\u2022"
 const val nonBreakingSpace = "\u00a0"
 const val zeroWidthSpace = "\u200b"
 
+// Standard transition durations for the app's navigation animations. Android's system-level support
+// for tweaking animation speeds means there's no need to allow these to be tweakable via Settings.
+const val tweenDurationMillisEnter = 300
+const val tweenDurationMillisExit = 250
+
+// The home screen crossfades between the prices and shopping list tabs. This is deliberately
+// quicker than the standard navigation transitions so that switching tabs feels immediate.
+const val homeScreenTabCrossfadeDurationMillis = 120
+
+// The shopping list highlights a just-added or just-reprioritised entry by scrolling to it and then
+// pulsing its background. The pulse animates the background alpha directly (0 -> max -> 0), so the
+// Animatable's value is exactly the alpha that gets drawn.
+const val shoppingListPulseMaxAlpha = 0.5f
+const val shoppingListPulseFadeInDurationMillis = 150
+const val shoppingListPulseHoldDurationMillis = 300L
+const val shoppingListPulseFadeOutDurationMillis = 1200
+
+// We wait for the outgoing screen transition to finish before pulsing, so that it doesn't distract
+// the user's attention away from the highlight.
+const val shoppingListHighlightExitDelayMillis = tweenDurationMillisExit + 50L
+
 // Since all our data is local, we generally expect to be able to respond promptly to user requests.
 // Things like the dropdown they touched closing or the button they touched animating provide
 // feedback that their touch has been noticed. We don't immediately show a spinner because AIUI
@@ -43,6 +64,9 @@ const val inputPersistenceDebounceTimeMillis = 300L
 // margins, so let's try to follow this. That said, I've used edge-to-edge lists in some places and
 // I also don't use this for the top app bar and I don't know if that's expected.
 val screenHorizontalBorder = 16.dp
+// ENHANCE: This is arguably misnamed; it's never applied at the very top of the screen but just
+// below the top bar instead. It also tends to get used for top/bottom borders on larger "regions"
+// like scrollable tab content. Not a big deal but maybe rename it regionVerticalBorder?
 val screenVerticalBorder = 8.dp
 
 // MD3 specs say there should be a 24.dp horizontal border, but this seems quite ugly. The left hand
@@ -73,6 +97,11 @@ val oneLineListItemHeight = 56.dp
 val listItemHorizontalPadding = 16.dp
 val buttonIconTextSpacing = 8.dp
 
+// This height is used (possibly adjusted to allow for additional container padding) for dummy items
+// at the end of lists on screens with a FAB, in order to allow the user to scroll the last item of
+// the list high enough to avoid part of it being covered by the FAB.
+val dummyListItemHeightForFloatingActionButton = 88.dp
+
 // These arbitrary lengths apply to the UI only (not the database) and are just intended to stop the
 // user typing insane amounts of text into TextFields and breaking layouts. They may need to be
 // tweaked later.
@@ -81,6 +110,13 @@ const val maxItemNameLength = 32
 const val maxSourceNameLength = 32
 const val maxNotesLength = 1024
 const val maxSearchLength = 32
+
+// Above this many crossed-off items, the "delete crossed-off items" confirmation dialog shows a
+// count instead of listing the names, so that the dialog stays a manageable size. The number is a
+// tunable guess rather than a measured value: product names are short enough to usually fit on one
+// line, so this many names normally fit on a phone at the default font size. The dialog's list is
+// still scrollable as an emergency fallback for extreme cases (very large fonts, long names).
+const val maxCrossedOffItemsShownInDeleteDialog = 7
 
 // 11 is a bit arbitrary but we're just trying to avoid the user filling the TextField with hundreds
 // of characters of junk and breaking the screen layout badly. 11 is pretty generous as it allows

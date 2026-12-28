@@ -115,8 +115,8 @@
     <string name="title_edit_data_set">Editar colección</string>
     <string name="title_delete_data_set">¿Eliminar colección?</string>
     <string name="title_delete_data_set_and_associated_data">¿Eliminar colección junto con productos, tiendas y precios?</string>
-    <string name="message_delete_data_set_no_associated_data">Esta colección no tiene productos, tiendas ni precios asociados, eliminarla no afectará nada más.</string>
-    <string name="message_delete_data_set_associated_data">Al eliminar esta colección también se borrarán los productos, tiendas y precios que contiene. Esta acción no se puede deshacer.</string>
+    <string name="message_delete_data_set_no_associated_data">Esta colección no tiene productos, tiendas, precios ni lista de compras asociados, eliminarla no afectará a nada más.</string>
+    <string name="message_delete_data_set_associated_data">Al eliminar esta colección también se borrarán los productos, las tiendas, los precios y la lista de compras asociados que contiene. Esta acción no se puede deshacer.</string>
     <string name="label_currency">Moneda</string>
     <string name="label_measurement_units">Unidades de medida</string>
     <string name="button_delete_collection">Eliminar colección</string>
@@ -241,4 +241,63 @@
     <string name="title_price_entry_using_minor_unit">Ingreso del precio en unidades menores</string>
     <string name="supporting_text_minor_unit_price_entry">Introduce 37 para $0.37, 493 para $4.93</string>
     <string name="supporting_text_major_unit_price_entry">Introduce 0.37 para $0.37, 4 para $4.00</string>
+
+    <string name="demo_groceries_shopping_list_cola_notes">Necesito más de lo habitual para la fiesta de cumpleaños de Kitty</string>
+    <string name="demo_groceries_shopping_list_anchovies">Anchoas</string>
+    <string name="demo_groceries_shopping_list_anchovies_notes">Normalmente no las compro, pero Kitty las quiere en su pizza de cumpleaños</string>
+
+    <string name="button_low_priority">Baja</string>
+    <string name="button_medium_priority">Media</string>
+    <string name="button_high_priority">Alta</string>
+
+    <string name="title_low_priority">Prioridad baja</string>
+    <string name="title_medium_priority">Prioridad media</string>
+    <string name="title_high_priority">Prioridad alta</string>
+
+    <string name="label_prices">Precios</string>
+    <string name="label_shopping_list">Lista de compras</string>
+    <string name="label_priority">Prioridad</string>
+
+    <string name="title_edit_shopping_list_item">Editar elemento de la lista</string>
+    <string name="title_add_shopping_list_item">Añadir elemento a la lista</string>
+    <string name="content_description_add_to_shopping_list">Añadir a la lista de compras</string>
+
+    <string name="menu_item_edit_price">Editar precio</string>
+    <string name="menu_item_edit_list_item">Editar elemento</string>
+    <string name="menu_item_delete_list_item">Eliminar elemento</string>
+
+    <string name="title_delete_item_from_list">¿Eliminar elemento de la lista?</string>
+    <string name="message_action_cannot_be_undone">Esta acción no se puede deshacer.</string>
+    <string name="message_shopping_list_is_empty">La lista está vacía. Usa el botón de añadir de la parte inferior derecha para agregar algo.</string>
+
+    <string name="title_delete_crossed_off_items">¿Eliminar los elementos marcados?</string>
+    <string name="message_following_items_will_be_deleted">Se eliminarán los siguientes elementos:</string>
+    <plurals name="message_x_crossed_off_items_will_be_deleted">
+        <item quantity="one">Se eliminará %1$d elemento marcado.</item>
+        <item quantity="other">Se eliminarán %1$d elementos marcados.</item>
+    </plurals>
+
+    <string name="title_add_to_shopping_list">Añadir a la lista de compras</string>
+    <string name="title_select_shopping_list_item">Seleccionar elemento de la lista de compras</string>
+    <string name="label_search_or_type_anything">Buscar o escribir cualquier cosa</string>
+    <string name="message_add_custom">Añadir «%1$s»</string>
+    <string name="message_use_custom">Usar «%1$s»</string>
+    <string name="title_shopping_list">Lista de compras</string>
+
+    <string name="supporting_text_show_prices_and_shopping_list_tabs">Mostrar pestañas de precios y lista de compras</string>
+    <string name="supporting_text_show_prices_only">Mostrar solo los precios</string>
+
+    <string name="title_source_selection_across_data_sets">Selección de tienda entre colecciones</string>
+    <string name="supporting_text_source_selection_across_data_sets">Al seleccionar una tienda, también se seleccionará en todas las colecciones donde esté disponible</string>
+    <string name="supporting_text_source_selection_across_data_sets_off">La selección de tienda solo se aplica a la colección actual</string>
+
+    <!-- TODO: Not used? -->
+    <string name="measure_price_for">$99.99 por</string>
+
+    <plurals name="message_x_items_crossed_off">
+        <item quantity="one">%1$d elemento marcado</item>
+        <item quantity="other">%1$d elementos marcados</item>
+    </plurals>
+
+
 </resources>

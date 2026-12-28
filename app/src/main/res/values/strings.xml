@@ -20,6 +20,9 @@
     <string name="demo_groceries_notes_large_pack_own_brand">Large pack own brand</string>
     <string name="demo_groceries_notes_own_brand">Own brand</string>
     <string name="demo_groceries_notes_soft_pack_own_brand">Soft pack own brand</string>
+    <string name="demo_groceries_shopping_list_cola_notes">Need more than usual for Kitty\'s birthday party</string>
+    <string name="demo_groceries_shopping_list_anchovies">Anchovies</string>
+    <string name="demo_groceries_shopping_list_anchovies_notes">Don\'t normally buy these but Kitty wants them on her birthday pizza</string>
     <string name="label_item">Product</string>
     <string name="content_description_search_products">Search products</string>
     <string name="supporting_text_no_items_in_data_set">There are no products in this collection. Add one using the three dots menu at the top right.</string>
@@ -52,6 +55,7 @@
     <string name="menu_item_settings">Settings</string>
     <string name="message_no_data_sets">There are no collections. Add one using the three dots menu at the top right.</string>
     <string name="message_no_data_set_selected">No collection is selected. Use the hamburger menu at the top left to select one.</string>
+    <!-- ENHANCE: Other delete dialogs use a question mark on the title. On the other hand, doing that almost leaves us nothing to put in the message, since we don't really want to redundantly repeat that, and there is no warning about it not being undoable etc here. -->
     <string name="title_delete_price">Delete price</string>
     <string name="message_confirm_delete_price">Are you sure you want to delete this price?</string>
     <string name="button_cancel">Cancel</string>
@@ -119,8 +123,8 @@
     <string name="title_edit_data_set">Edit collection</string>
     <string name="title_delete_data_set">Delete collection?</string>
     <string name="title_delete_data_set_and_associated_data">Delete collection and products, stores and prices?</string>
-    <string name="message_delete_data_set_no_associated_data">This collection has no associated products, stores or prices so deleting it will not affect anything else.</string>
-    <string name="message_delete_data_set_associated_data">Deleting this collection will also delete the products, stores and prices associated with it. This action cannot be undone.</string>
+    <string name="message_delete_data_set_no_associated_data">This collection has no associated products, stores, prices or shopping list so deleting it will not affect anything else.</string>
+    <string name="message_delete_data_set_associated_data">Deleting this collection will also delete the products, stores, prices and shopping list associated with it. This action cannot be undone.</string>
     <string name="label_currency">Currency</string>
     <string name="label_measurement_units">Measurement units</string>
     <string name="button_delete_collection">Delete collection</string>
@@ -235,6 +239,46 @@
     <string name="title_price_entry_using_minor_unit">Price entry using minor unit</string>
     <string name="supporting_text_minor_unit_price_entry">Type 37 for $0.37, 493 for $4.93</string>
     <string name="supporting_text_major_unit_price_entry">Type 0.37 for $0.37, 4 for $4.00</string>
+    <string name="label_priority">Priority</string>
+    <string name="button_low_priority">Low</string>
+    <string name="button_medium_priority">Medium</string>
+    <string name="button_high_priority">High</string>
+    <string name="title_low_priority">Low priority</string>
+    <string name="title_medium_priority">Medium priority</string>
+    <string name="title_high_priority">High priority</string>
+    <string name="label_prices">Prices</string>
+    <string name="label_shopping_list">Shopping list</string>
+    <string name="title_edit_shopping_list_item">Edit shopping list item</string>
+    <string name="title_add_shopping_list_item">Add shopping list item</string>
+    <string name="content_description_add_to_shopping_list">Add to shopping list</string>
+    <string name="menu_item_edit_price">Edit price</string>
+    <string name="menu_item_edit_list_item">Edit list item</string>
+    <string name="menu_item_delete_list_item">Delete list item</string>
+    <string name="title_delete_item_from_list">Delete item from list?</string>
+    <string name="message_action_cannot_be_undone">This action cannot be undone.</string>
+    <string name="message_shopping_list_is_empty">The list is empty. Use the add button at the bottom right to add something.</string>
+    <string name="title_delete_crossed_off_items">Delete crossed-off items?</string>
+    <string name="message_following_items_will_be_deleted">The following items will be deleted:</string>
+    <plurals name="message_x_crossed_off_items_will_be_deleted">
+        <item quantity="one">%1$d crossed-off item will be deleted.</item>
+        <item quantity="other">%1$d crossed-off items will be deleted.</item>
+    </plurals>
+    <string name="title_add_to_shopping_list">Add to shopping list</string>
+    <string name="title_select_shopping_list_item">Select shopping list item</string>
+    <string name="label_search_or_type_anything">Search or type anything</string>
+    <string name="message_add_custom">Add \'%1$s\'</string>
+    <string name="message_use_custom">Use \'%1$s\'</string>
+    <string name="title_shopping_list">Shopping list</string>
+    <string name="supporting_text_show_prices_and_shopping_list_tabs">Show tabs for prices and shopping list</string>
+    <string name="supporting_text_show_prices_only">Show prices only</string>
+    <string name="title_source_selection_across_data_sets">Store selection across collections</string>
+    <string name="supporting_text_source_selection_across_data_sets">Selecting a store will select it in all collections where it\'s present</string>
+    <string name="supporting_text_source_selection_across_data_sets_off">Store selection applies only to the current collection</string>
+    <!-- TODO: Not currently used, delete if remains unused: name="title_shopping_list_add_opens_edit_dialog">Edit items when adding to the list -->
+    <!-- TODO: Not currently used, delete if remains unused: name="supporting_text_shopping_list_add_opens_edit_dialog">Allow setting a priority or adding a note before saving -->
+    <!-- TODO: Not currently used, delete if remains unused: name="supporting_text_shopping_list_add_completes_immediately">Add items immediately with the default priority and no note -->
+    <!-- TODO: Not used? -->
+    <string name="measure_price_for">$99.99 for</string>
     <plurals name="supporting_text_prices_considered_stale_after_x_days">
         <item quantity="one">Prices considered stale after %1$d day</item>
         <item quantity="other">Prices considered stale after %1$d days</item>
@@ -244,7 +288,11 @@
         <item quantity="other">Prices considered ancient after %1$d days</item>
     </plurals>
     <plurals name="supporting_text_no_more_than_x_decimal_places_allowed">
-        <item quantity="one">No more than %1$d decimal place allowed"</item>
+        <item quantity="one">No more than %1$d decimal place allowed</item>
         <item quantity="other">No more than %1$d decimal places allowed</item>
+    </plurals>
+    <plurals name="message_x_items_crossed_off">
+        <item quantity="one">%1$d item crossed off</item>
+        <item quantity="other">%1$d items crossed off</item>
     </plurals>
 </resources>

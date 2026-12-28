@@ -168,7 +168,9 @@ private val validCurrencyCodes =
         "UYU",
         "UZS",
         // ENHANCE: One of VED and VES may be obsolete, but I am receiving contradictory information
-        // as to which. It's probably best to leave both in for now.
+        // as to which. It's probably best to leave both in for now. In practice I suspect the
+        // intersection of this list with Android's own list will remove one of these (perhaps not
+        // always the same one?) on any given device anyway.
         "VED",
         "VES",
         "VND",

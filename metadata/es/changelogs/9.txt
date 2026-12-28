@@ -1,0 +1,7 @@
+- Añadida una lista de compras (opcional).
+
+- Añadida una opción para aplicar la selección de tienda a todas las colecciones.
+
+- Los cambios en el denominador del precio unitario mostrado en las pantallas de edición del precio e historial de precios ya no se propagan a la pantalla principal.
+
+- Pequeños ajustes y correcciones de errores.

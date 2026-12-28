@@ -51,8 +51,8 @@ android {
         // we revert to minSdk 24 later on, these may need re-enabling.
         minSdk = 30
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.3.4"
+        versionCode = 9
+        versionName = "0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -88,6 +88,13 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        // The pure-Kotlin domain logic under test calls myRequire()/myCheck(), which log via
+        // android.util.Log before throwing. Without this, the "not mocked" stub exception would
+        // mask the real IllegalArgumentException/IllegalStateException the tests assert on.
+        unitTests.isReturnDefaultValues = true
+    }
+
     androidResources {
         generateLocaleConfig = true
     }
@@ -96,6 +103,7 @@ android {
 dependencies {
     // coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(platform(libs.compose.bom))
+    implementation(libs.androidx.compose.foundation.layout)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)

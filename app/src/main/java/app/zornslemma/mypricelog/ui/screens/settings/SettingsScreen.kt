@@ -44,13 +44,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavHostController
 import app.zornslemma.mypricelog.R
 import app.zornslemma.mypricelog.domain.defaultAncientPriceThresholdDays
 import app.zornslemma.mypricelog.domain.defaultAnnualInflationPercent
+import app.zornslemma.mypricelog.domain.defaultMinorUnitPriceEntry
+import app.zornslemma.mypricelog.domain.defaultShoppingListAddOpensEditDialog
+import app.zornslemma.mypricelog.domain.defaultShoppingListEnabled
+import app.zornslemma.mypricelog.domain.defaultSourceSelectionAcrossDataSets
 import app.zornslemma.mypricelog.domain.defaultStalePriceThresholdDays
 import app.zornslemma.mypricelog.ui.common.UiText
 import app.zornslemma.mypricelog.ui.common.ValidationRule
+import app.zornslemma.mypricelog.ui.components.ConfirmDialog
 import app.zornslemma.mypricelog.ui.components.NumericTextField
 import app.zornslemma.mypricelog.ui.components.WarningIcon
 import app.zornslemma.mypricelog.ui.components.textOrNull
@@ -66,22 +72,19 @@ fun SettingsScreen(
     onRestoreClick: () -> Unit,
     onAboutClick: () -> Unit,
 ) {
-    val stalePriceThresholdDays by
-        viewModel.settingsRepository.stalePriceThresholdDaysFlow.collectAsStateWithLifecycle(
-            initialValue = defaultStalePriceThresholdDays
-        )
-    val ancientPriceThresholdDays by
-        viewModel.settingsRepository.ancientPriceThresholdDaysFlow.collectAsStateWithLifecycle(
-            initialValue = defaultAncientPriceThresholdDays
-        )
-    val annualInflationPercent by
-        viewModel.settingsRepository.annualInflationPercentFlow.collectAsStateWithLifecycle(
-            initialValue = defaultAnnualInflationPercent
-        )
-    val minorUnitPriceEntry by
-        viewModel.settingsRepository.minorUnitPriceEntryFlow.collectAsStateWithLifecycle(
-            initialValue = false
-        )
+    val settings by viewModel.settingsRepository.settingsFlow.collectAsStateWithLifecycle(null)
+    val stalePriceThresholdDays =
+        settings?.stalePriceThresholdDays ?: defaultStalePriceThresholdDays
+    val ancientPriceThresholdDays =
+        settings?.ancientPriceThresholdDays ?: defaultAncientPriceThresholdDays
+    val annualInflationPercent = settings?.annualInflationPercent ?: defaultAnnualInflationPercent
+    val minorUnitPriceEntry = settings?.minorUnitPriceEntry ?: defaultMinorUnitPriceEntry
+    val shoppingListEnabled = settings?.shoppingListEnabled ?: defaultShoppingListEnabled
+    val shoppingListAddOpensEditDialog =
+        settings?.shoppingListAddOpensEditDialog ?: defaultShoppingListAddOpensEditDialog
+    val sourceSelectionAcrossDataSets =
+        settings?.sourceSelectionAcrossDataSets ?: defaultSourceSelectionAcrossDataSets
+
     var showStalePriceThresholdDialog by rememberSaveable { mutableStateOf(false) }
     var showAncientPriceThresholdDialog by rememberSaveable { mutableStateOf(false) }
     var showAnnualInflationPercentDialog by rememberSaveable { mutableStateOf(false) }
@@ -93,7 +96,7 @@ fun SettingsScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.title_settings)) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.navigateUp() }) {
+                    IconButton(onClick = dropUnlessResumed { navController.navigateUp() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Default.ArrowBack,
                             contentDescription = stringResource(R.string.content_description_back),
@@ -164,6 +167,49 @@ fun SettingsScreen(
                 checked = minorUnitPriceEntry,
                 onCheckedChange = { viewModel.settingsRepository.setMinorUnitPriceEntryAsync(it) },
             )
+
+            SwitchSettingsTile(
+                title = stringResource(R.string.title_shopping_list),
+                subtitle =
+                    if (shoppingListEnabled)
+                        stringResource(R.string.supporting_text_show_prices_and_shopping_list_tabs)
+                    else stringResource(R.string.supporting_text_show_prices_only),
+                checked = shoppingListEnabled,
+                onCheckedChange = { viewModel.settingsRepository.setShoppingListEnabledAsync(it) },
+            )
+
+            SwitchSettingsTile(
+                title = stringResource(R.string.title_source_selection_across_data_sets),
+                subtitle =
+                    if (sourceSelectionAcrossDataSets)
+                        stringResource(R.string.supporting_text_source_selection_across_data_sets)
+                    else
+                        stringResource(
+                            R.string.supporting_text_source_selection_across_data_sets_off
+                        ),
+                checked = sourceSelectionAcrossDataSets,
+                onCheckedChange = {
+                    viewModel.settingsRepository.setSourceSelectionAcrossDataSetsAsync(it)
+                },
+            )
+
+            // ENHANCE: This tile is deliberately commented out. The setting and its plumbing are
+            // kept (the Settings field, DataStore key, setter, and the val/import above) so it can
+            // be reinstated easily, but we don't want to offer users a setting we might later
+            // remove. If we decide never to offer it, remove the plumbing too.
+            //
+            // SwitchSettingsTile(
+            //     title = stringResource(R.string.title_shopping_list_add_opens_edit_dialog),
+            //     subtitle =
+            //         if (shoppingListAddOpensEditDialog)
+            //
+            // stringResource(R.string.supporting_text_shopping_list_add_opens_edit_dialog)
+            //         else
+            // stringResource(R.string.supporting_text_shopping_list_add_completes_immediately),
+            //     checked = shoppingListAddOpensEditDialog,
+            //     onCheckedChange = {
+            // viewModel.settingsRepository.setShoppingListAddOpensEditDialogAsync(it) },
+            // )
 
             ListItemSettingsTile(
                 title = stringResource(R.string.title_backup),
@@ -323,30 +369,17 @@ fun SettingsScreen(
             // a dialog at this point, as it immediately makes it obvious if the user mis-tapped on
             // restore when they meant to tap on backup - both of which would otherwise go straight
             // into a system file selection dialog.
-            AlertDialog(
+            ConfirmDialog(
                 icon = {
                     WarningIcon(
                         contentDescription = stringResource(R.string.content_description_warning)
                     )
                 },
-                title = { Text(stringResource(R.string.title_restore_from_backup)) },
-                text = { Text(stringResource(R.string.message_restore_from_backup_warning)) },
+                title = stringResource(R.string.title_restore_from_backup),
+                text = stringResource(R.string.message_restore_from_backup_warning),
+                confirmButtonLabel = stringResource(R.string.button_restore),
                 onDismissRequest = { showRestoreConfirmDialog = false },
-                dismissButton = {
-                    TextButton(onClick = { showRestoreConfirmDialog = false }) {
-                        Text(stringResource(R.string.button_cancel))
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showRestoreConfirmDialog = false
-                            onRestoreClick()
-                        }
-                    ) {
-                        Text(stringResource(R.string.button_restore))
-                    }
-                },
+                onConfirmRequest = onRestoreClick,
             )
         }
     }
@@ -357,7 +390,7 @@ private fun ListItemSettingsTile(title: String, subtitle: String, onClick: () ->
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(onClick = dropUnlessResumed { onClick() }),
     )
 }
 

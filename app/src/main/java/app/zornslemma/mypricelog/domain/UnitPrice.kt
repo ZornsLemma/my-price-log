@@ -2,6 +2,8 @@ package app.zornslemma.mypricelog.domain
 
 import android.util.Log
 import app.zornslemma.mypricelog.data.DataSet
+import app.zornslemma.mypricelog.data.Item
+import app.zornslemma.mypricelog.data.Price
 import app.zornslemma.mypricelog.debug.myRequire
 import java.util.Currency
 import kotlin.math.floor
@@ -51,24 +53,16 @@ data class UnitPrice(val numerator: Double, val denominator: MeasurementUnit) :
 
 fun calculateFriendlyUnitPriceDenominator(
     dataSet: DataSet,
-    preferredUnit: MeasurementUnit?,
+    preferredUnit: MeasurementUnit, // ENHANCE: pass in a UnitFamily instead?
     unitPriceList: List<UnitPrice>,
-): MeasurementUnit? {
-    if (unitPriceList.isEmpty()) {
-        return null
+): MeasurementUnit {
+    myRequire(!unitPriceList.isEmpty()) {
+        "unitPriceList is empty in calculateFriendlyUnitPriceDenominator()"
     }
 
-    if (preferredUnit == null) {
-        // ENHANCE: We really don't expect this to happen, but we do cope with it below in case of
-        // unforeseen corner cases.
-        Log.w(
-            TAG,
-            "Unexpected: preferredUnit should not be null in calculateFriendlyUnitPriceDenominator() with a non-empty price list",
-        )
-    }
     val candidateDenominators =
         dataSet.getMeasurementUnitsOfSameQuantityTypeAndUnitFamily(
-            preferredUnit ?: unitPriceList.first().denominator,
+            preferredUnit,
             includeDisplayOnly = true,
         )
     val currencyDecimalPlaces = Currency.getInstance(dataSet.currencyCode).effectiveFractionDigits
@@ -132,4 +126,53 @@ private fun scoreUnitPrice(candidateUnitPrice: UnitPrice, currencyDecimalPlaces:
     val targetSignificantFigures = 3
     val delta = effectiveSignificantFigures - targetSignificantFigures
     return if (delta > 0) delta * 0.5 else -delta
+}
+
+// We choose autoUnitPriceDenominator based on the whole list of augmented
+// prices if it's not empty. The idea here is that the auto denominator will not
+// change as the user switches between sources. (We do still specify
+// preferredUnit based on the current price, so if there is a mixture of unit
+// families on the prices the auto denominator will effectively be chosen
+// separately for each family but based on all the prices across families.)
+//
+// It's important to still make an effort if price is null because this corresponds to the case
+// where the current source has no price for an item (or we have no current source), which is
+// routine. We still want to choose a sensible unit price denominator in this case for use in the
+// price comparison card. This is why we take item as a parameter rather than letting our caller map
+// null to item.defaultUnit, so we can control the order in which best effort denominators are
+// tried. If we're desperate we pick the first element of augmentedPriceList to get a preferredUnit,
+// which is arbitrary but not a big deal - all we're really specifying here is the unit family and
+// most of the time this will be the same for all prices anyway.
+//
+// ENHANCE: Arguably we should use the inflation and loyalty adjusted prices
+// here as well/instead, since the denominator chosen for the price comparison
+// card is the auto denominator for the best value product.
+fun calculateAutoUnitPriceDenominator(
+    dataSet: DataSet?,
+    augmentedPriceList: List<AugmentedPrice>,
+    price: Price?,
+    item: Item?,
+): MeasurementUnit? {
+    val fallbackResult = (price?.quantity?.unit) ?: (item?.defaultUnit)
+    if (dataSet == null || augmentedPriceList.isEmpty()) {
+        // I am not sure this case can occur, but just in case there's a corner case we'll do this.
+        // ENHANCE: This is the only case which can actually cause a null return, so it might be
+        // worth require()-ing this and removing nullability from the return type.
+        Log.w(TAG, "Null dataSet ($dataSet) or empty augmentedPriceList ($augmentedPriceList)")
+        return fallbackResult
+    } else {
+        val fallbackResult = fallbackResult ?: augmentedPriceList.first().basePrice.quantity.unit
+        return calculateFriendlyUnitPriceDenominator(
+            dataSet,
+            (price?.quantity?.unit) ?: fallbackResult,
+            augmentedPriceList.map { augmentedPrice ->
+                // By calculating a UnitPrice here rather than just using augmentedPrice.unitPrice,
+                // this is a non-inflation/loyalty adjusted unit price. We may want to revisit this
+                // as discussed in the ENHANCE: comment above.
+                augmentedPrice.basePrice.let {
+                    UnitPrice.calculate(it.price, it.count, it.quantity)
+                }
+            },
+        )
+    }
 }

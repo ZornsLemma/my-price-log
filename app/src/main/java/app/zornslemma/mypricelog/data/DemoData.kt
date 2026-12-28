@@ -290,6 +290,42 @@ suspend fun populateDemoData(repository: Repository, context: Context) {
             modifiedAt = now.minus(18, ChronoUnit.DAYS),
         )
     )
+    repository.updateOrInsertShoppingListEntry(
+        ShoppingListEntry(
+            dataSetId = dataSetId,
+            itemId = itemIdTeabags,
+            customName = null,
+            notes = "",
+            done = false,
+            priority = Priority.HIGH,
+            createdAt = now.minus(5, ChronoUnit.DAYS),
+            modifiedAt = now.minus(1, ChronoUnit.DAYS),
+        )
+    )
+    repository.updateOrInsertShoppingListEntry(
+        ShoppingListEntry(
+            dataSetId = dataSetId,
+            itemId = itemIdCola,
+            customName = null,
+            notes = context.getString(R.string.demo_groceries_shopping_list_cola_notes),
+            done = false,
+            priority = Priority.MEDIUM,
+            createdAt = now.minus(3, ChronoUnit.DAYS),
+            modifiedAt = now.minus(2, ChronoUnit.DAYS),
+        )
+    )
+    repository.updateOrInsertShoppingListEntry(
+        ShoppingListEntry(
+            dataSetId = dataSetId,
+            itemId = null,
+            customName = context.getString(R.string.demo_groceries_shopping_list_anchovies),
+            notes = context.getString(R.string.demo_groceries_shopping_list_anchovies_notes),
+            done = false,
+            priority = Priority.MEDIUM,
+            createdAt = now.minus(42, ChronoUnit.HOURS),
+            modifiedAt = now.minus(42, ChronoUnit.HOURS),
+        )
+    )
     // Set some defaults for the first run so the user isn't left with a screen with no data
     // wondering what to do.
     setSelectedDataSetId(context, dataSetId)

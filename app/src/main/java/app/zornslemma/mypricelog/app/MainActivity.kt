@@ -9,6 +9,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalConfiguration
 import app.zornslemma.mypricelog.debug.DebugFlags
 import app.zornslemma.mypricelog.debug.DebugFlags.ALLOW_ROTATION_ON_PHONE
 import app.zornslemma.mypricelog.ui.AppNavigation
@@ -51,6 +53,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val darkTheme = isSystemInDarkTheme()
+
+            val app = application as MyApplication
+            val currentLocale = LocalConfiguration.current.locales[0]
+            SideEffect { app.environmentManager.updateLocale(currentLocale) }
 
             AppTheme(darkTheme = darkTheme) { AppNavigation() }
         }
@@ -219,10 +225,7 @@ class MainActivity : ComponentActivity() {
 // want to hide or grey out the "system" option on these versions. Need to think this through at the
 // time and find out what's normal and what the possibilities are.
 
-// ENHANCE: It is possible that using SQLDelight would simplify the database queries. In particular,
-// it may avoid the problem where Room flows are not clearly tagged with the query parameters that
-// originated them, which I think is responsible for some of my data flow complexity in
-// HomeViewModel.
+// ENHANCE: It is possible that using SQLDelight would simplify or improve the database queries.
 
 // ENHANCE: In general, we set allowEmpty for our full screen dialogs based on whether a save has
 // been attempted or not. The intent here is to avoid showing errors for fields which haven't been

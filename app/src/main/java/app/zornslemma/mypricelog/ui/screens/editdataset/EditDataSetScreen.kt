@@ -32,20 +32,19 @@ import app.zornslemma.mypricelog.R
 import app.zornslemma.mypricelog.ui.buttonIconTextSpacing
 import app.zornslemma.mypricelog.ui.common.createCurrencyList
 import app.zornslemma.mypricelog.ui.common.isNotBusy
-import app.zornslemma.mypricelog.ui.components.FilteredTextField
+import app.zornslemma.mypricelog.ui.components.ControlLabel
 import app.zornslemma.mypricelog.ui.components.MyExposedDropdownMenuBox
+import app.zornslemma.mypricelog.ui.components.NotesTextField
 import app.zornslemma.mypricelog.ui.components.SmallCircularProgressIndicator
 import app.zornslemma.mypricelog.ui.components.SupportingText
 import app.zornslemma.mypricelog.ui.components.ValidatedFilteredTextField
 import app.zornslemma.mypricelog.ui.components.ValidationErrorHighlightBox
-import app.zornslemma.mypricelog.ui.components.createOnCandidateValueChangeMaxLength
 import app.zornslemma.mypricelog.ui.components.generaledit.GeneralEditAndDeleteScreen
 import app.zornslemma.mypricelog.ui.components.keyboardCapitalization
 import app.zornslemma.mypricelog.ui.components.rememberSyncedTextFieldValue
 import app.zornslemma.mypricelog.ui.components.textOrNull
 import app.zornslemma.mypricelog.ui.components.validationInputHandleFocusRequester
 import app.zornslemma.mypricelog.ui.maxDataSetNameLength
-import app.zornslemma.mypricelog.ui.maxNotesLength
 
 private enum class UnitPreferenceOption(@field:StringRes val nameResource: Int) {
     METRIC(R.string.label_metric),
@@ -93,7 +92,7 @@ fun EditDataSetScreen(viewModel: EditDataSetViewModel, requestClose: (Long?) -> 
         requestClose = requestClose,
         deleteConfirmationDetails =
             if (!showDeleteConfirmDialog) null
-            else Triple(isSimpleDelete, { Text(dialogTitle) }, { Text(dialogSubtitle) }),
+            else Triple(isSimpleDelete, dialogTitle, dialogSubtitle),
         performDelete = { viewModel.performDelete() },
         onDeleteConfirmDismissRequest = { showDeleteConfirmDialog = false },
     ) { showDeleteSpinner ->
@@ -184,11 +183,7 @@ fun EditDataSetScreen(viewModel: EditDataSetViewModel, requestClose: (Long?) -> 
             validationFlow = viewModel.saveValidationEvents,
             validationFlowFieldId = EditDataSetViewModel.EditableField.MEASUREMENT_SYSTEM,
         ) { validationResult, interactionSource, scrollToFocusableHandle ->
-            Text(
-                stringResource(R.string.label_measurement_units),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            ControlLabel(stringResource(R.string.label_measurement_units))
             // We *don't* call Modifier.validationFocusRequester() as you can't focus a segmented
             // button, and this will force a clear focus to happen on validation errors instead.
             MultiChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -252,19 +247,12 @@ fun EditDataSetScreen(viewModel: EditDataSetViewModel, requestClose: (Long?) -> 
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        var notes by rememberSyncedTextFieldValue(editableDataSet.notes)
-        FilteredTextField(
-            label = { Text(stringResource(R.string.label_notes)) },
-            value = notes,
-            keyboardOptions =
-                KeyboardOptions(keyboardCapitalization(R.string.keyboard_capitalization_notes)),
-            onCandidateValueChange = createOnCandidateValueChangeMaxLength(maxNotesLength),
+        NotesTextField(
+            modelState = editableDataSet.notes,
             onValueChange = {
-                notes = it
                 viewModel.setUiContentEditableDataSet(editableDataSet.copy(notes = it.text))
             },
             enabled = saveStatus.isNotBusy(),
-            modifier = Modifier.fillMaxWidth(),
         )
 
         if (originalDataSet.id != 0L) {

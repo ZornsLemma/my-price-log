@@ -11,6 +11,7 @@ import app.zornslemma.mypricelog.data.Source
 import app.zornslemma.mypricelog.domain.MeasurementUnit
 import app.zornslemma.mypricelog.domain.Quantity
 import app.zornslemma.mypricelog.domain.Repository
+import app.zornslemma.mypricelog.domain.Settings
 import app.zornslemma.mypricelog.domain.baseUnit
 import app.zornslemma.mypricelog.domain.sanitisePriceHistoryUnits
 import app.zornslemma.mypricelog.ui.common.EmptyParcelable
@@ -23,11 +24,12 @@ import kotlinx.parcelize.Parcelize
 
 @Parcelize
 data class ViewPriceHistoryScreenStaticContent(
+    val settings: Settings,
     val dataSet: DataSet,
     val item: Item,
     val source: Source,
     val price: Price?,
-    val autoUnitPriceDenominator: MeasurementUnit,
+    val initialUnitPriceDenominator: MeasurementUnit,
 ) : Parcelable
 
 class ViewPriceHistoryViewModel(

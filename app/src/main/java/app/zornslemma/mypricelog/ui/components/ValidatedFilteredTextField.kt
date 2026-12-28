@@ -23,6 +23,7 @@ fun <T> ValidatedFilteredTextField(
     singleLine: Boolean = false,
     validationFlow: SharedFlow<T>,
     validationFlowFieldId: T,
+    trailingIcon: @Composable (() -> Unit)? = null,
 ) {
     ValidationErrorHighlightBox(
         value = value.text,
@@ -45,6 +46,7 @@ fun <T> ValidatedFilteredTextField(
             keyboardOptions = keyboardOptions,
             singleLine = singleLine,
             interactionSource = interactionSource,
+            trailingIcon = trailingIcon,
         )
     }
 }

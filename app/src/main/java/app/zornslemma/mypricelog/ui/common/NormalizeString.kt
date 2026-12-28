@@ -3,6 +3,11 @@ package app.zornslemma.mypricelog.ui.common
 import java.text.Normalizer
 import java.util.Locale
 
+private val CombiningMarksRegex = "\\p{M}".toRegex()
+private val ApostropheRegex = "['’ʻʼʽʾˮˈˌʹʺ˝]".toRegex()
+private val PunctuationRegex = "[\\p{Punct}]".toRegex()
+private val WhitespaceRegex = "\\s+".toRegex()
+
 // From discussion with LLMs and doing my own web searches, we need something like the ICU string
 // search service (https://unicode-org.github.io/icu/userguide/collation/string-search) to do really
 // good substring searches in different languages. This is apparently quite large and Android
@@ -20,15 +25,15 @@ import java.util.Locale
 fun String.normalizedForSearch() =
     Normalizer.normalize(this, Normalizer.Form.NFD)
         // Remove diacritics
-        .replace("\\p{M}".toRegex(), "")
+        .replace(CombiningMarksRegex, "")
         // Remove all forms of apostrophes/quotes
-        .replace("['’ʻʼʽʾˮˈˌʹʺ˝]".toRegex(), "")
+        .replace(ApostropheRegex, "")
         // Replace all remaining punctuation with spaces. ENHANCE: LLM suggestion was to include
         // \\p{Symbol} but it's apparently not supported in Java/Kotlin, so I've removed it without
         // replacing it with anything.
-        .replace("[\\p{Punct}]".toRegex(), " ")
+        .replace(PunctuationRegex, " ")
         // Collapse adjacent whitespace into single spaces
-        .replace("\\s+".toRegex(), " ")
+        .replace(WhitespaceRegex, " ")
         // Trim leading/trailing whitespace
         .trim()
         // Lowercase using invariant rules to ensure case insensitivity

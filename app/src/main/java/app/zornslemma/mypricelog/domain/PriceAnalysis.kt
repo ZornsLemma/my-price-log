@@ -7,7 +7,7 @@ import app.zornslemma.mypricelog.debug.myCheck
 import app.zornslemma.mypricelog.debug.myRequire
 import java.time.Duration
 import java.time.Instant
-import java.util.Locale
+import java.util.Comparator
 import kotlin.math.ceil
 import kotlin.math.pow
 
@@ -27,19 +27,14 @@ data class AugmentedPrice(
     val priceJudgement: PriceJudgement,
 ) {
     companion object {
-        fun fromPrice(
-            price: Price,
-            source: Source,
-            priceAgeSettings: PriceAgeSettings,
-        ): AugmentedPrice {
+        fun fromPrice(price: Price, source: Source, settings: Settings): AugmentedPrice {
             val loyaltyPrice = price.price * source.loyaltyMultiplier
             // We use an integer ageDays as there's little value in working to sub-day resolution
             // and it will make the calculation a bit more repeatable/easy to follow for humans. If
             // we add a screen showing how the calculation was done, ageDays will not be constantly
             // increasing slightly every time it's shown.
             val ageDays = Duration.between(price.confirmedAt, Instant.now()).toDays()
-            val inflatedLoyaltyPrice =
-                inflationAdjustedPrice(loyaltyPrice, ageDays, priceAgeSettings)
+            val inflatedLoyaltyPrice = inflationAdjustedPrice(loyaltyPrice, ageDays, settings)
             return AugmentedPrice(
                 basePrice = price,
                 sourceName = source.name,
@@ -48,9 +43,9 @@ data class AugmentedPrice(
                 // We use the word "after" in the Settings descriptions of these thresholds, so we
                 // use <= here.
                 ageClass =
-                    if (ageDays <= priceAgeSettings.stalePriceThresholdDays) {
+                    if (ageDays <= settings.stalePriceThresholdDays) {
                         AgeClass.FRESH
-                    } else if (ageDays <= priceAgeSettings.ancientPriceThresholdDays) {
+                    } else if (ageDays <= settings.ancientPriceThresholdDays) {
                         AgeClass.STALE
                     } else {
                         AgeClass.ANCIENT
@@ -63,21 +58,17 @@ data class AugmentedPrice(
     }
 }
 
-private fun inflationAdjustedPrice(
-    price: Double,
-    ageDays: Long,
-    priceAgeSettings: PriceAgeSettings,
-): Double {
+private fun inflationAdjustedPrice(price: Double, ageDays: Long, settings: Settings): Double {
     // We use the word "after" in the Settings descriptions of these thresholds, so we use <= here.
-    return if (ageDays <= priceAgeSettings.stalePriceThresholdDays) {
+    return if (ageDays <= settings.stalePriceThresholdDays) {
         price
     } else {
         // Note that inflation starts to apply only from stalePriceThresholdDays; the exponent here
         // is ageDays - stalePriceThresholdDays. We don't want to suddenly apply the previous
         // stalePriceThresholdDays' worth of inflation the instant a price becomes stale.
         price *
-            (1.0 + priceAgeSettings.annualInflationPercent / 100.0).pow(
-                (ageDays - priceAgeSettings.stalePriceThresholdDays) / 365.25
+            (1.0 + settings.annualInflationPercent / 100.0).pow(
+                (ageDays - settings.stalePriceThresholdDays) / 365.25
             )
     }
 }
@@ -136,26 +127,25 @@ private fun quantile(sortedValues: List<Double>, q: Double): Double {
 fun analysePrices(
     priceList: List<Price>,
     sourceList: List<Source>,
-    priceAgeSettings: PriceAgeSettings,
-    locale: Locale,
+    settings: Settings,
+    sourceNameComparator: Comparator<String>,
 ): PriceAnalysis {
     // It's important for our calls to quantile() below that augmentedPriceList is sorted on unit
-    // price. We use sourceName as a tie breaker just to improve visual consistency of the results
+    // price. We use sourceName as a tiebreaker just to improve visual consistency of the results
     // when shown to the user.
     val sourceById = sourceList.associateBy { it.id }
-    val collator = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
     var augmentedPriceList =
         priceList
             .mapNotNull { price ->
                 // I don't think we can have a Price but not the corresponding Source, but we play
                 // it safe just in case.
                 sourceById[price.sourceId]?.let { source ->
-                    AugmentedPrice.fromPrice(price, source, priceAgeSettings)
+                    AugmentedPrice.fromPrice(price, source, settings)
                 }
             }
             .sortedWith(
                 compareBy<AugmentedPrice> { it.unitPrice }
-                    .thenComparing({ it.sourceName }, collator)
+                    .thenComparing({ it.sourceName }, sourceNameComparator)
             )
     if (augmentedPriceList.isEmpty()) {
         return PriceAnalysis(emptyList(), null)
@@ -204,3 +194,19 @@ fun analysePrices(
         }
     return PriceAnalysis(augmentedPriceList, priceClassificationThresholds)
 }
+
+// Convenience overload for production callers, which naturally have a platform Collator to hand.
+// The Comparator<String> overload above is the one that can be exercised from a plain JVM unit
+// test, where android.icu.text.Collator is not available.
+fun analysePrices(
+    priceList: List<Price>,
+    sourceList: List<Source>,
+    settings: Settings,
+    collator: Collator,
+): PriceAnalysis =
+    analysePrices(
+        priceList,
+        sourceList,
+        settings,
+        Comparator { sourceName1, sourceName2 -> collator.compare(sourceName1, sourceName2) },
+    )

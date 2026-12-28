@@ -36,20 +36,18 @@ import app.zornslemma.mypricelog.domain.areDifferentUnitFamilies
 import app.zornslemma.mypricelog.domain.getRelevantMeasurementUnits
 import app.zornslemma.mypricelog.ui.buttonIconTextSpacing
 import app.zornslemma.mypricelog.ui.common.isNotBusy
-import app.zornslemma.mypricelog.ui.components.FilteredTextField
 import app.zornslemma.mypricelog.ui.components.LabelledSwitch
 import app.zornslemma.mypricelog.ui.components.MyExposedDropdownMenuBox
+import app.zornslemma.mypricelog.ui.components.NotesTextField
 import app.zornslemma.mypricelog.ui.components.RadioButtonGroup
 import app.zornslemma.mypricelog.ui.components.SmallCircularProgressIndicator
 import app.zornslemma.mypricelog.ui.components.SupportingText
 import app.zornslemma.mypricelog.ui.components.ValidatedFilteredTextField
-import app.zornslemma.mypricelog.ui.components.createOnCandidateValueChangeMaxLength
 import app.zornslemma.mypricelog.ui.components.generaledit.GeneralEditAndDeleteScreen
 import app.zornslemma.mypricelog.ui.components.keyboardCapitalization
 import app.zornslemma.mypricelog.ui.components.rememberSyncedTextFieldValue
 import app.zornslemma.mypricelog.ui.components.topAppBarTitle
 import app.zornslemma.mypricelog.ui.maxItemNameLength
-import app.zornslemma.mypricelog.ui.maxNotesLength
 
 @Composable
 fun EditItemScreen(viewModel: EditItemViewModel, requestClose: (newSelectedItemId: Long?) -> Unit) {
@@ -91,7 +89,7 @@ fun EditItemScreen(viewModel: EditItemViewModel, requestClose: (newSelectedItemI
         requestClose = requestClose,
         deleteConfirmationDetails =
             if (!showDeleteConfirmDialog) null
-            else Triple(isSimpleDelete, { Text(dialogTitle) }, { Text(dialogSubtitle) }),
+            else Triple(isSimpleDelete, dialogTitle, dialogSubtitle),
         performDelete = { viewModel.performDelete() },
         onDeleteConfirmDismissRequest = { showDeleteConfirmDialog = false },
     ) { showDeleteSpinner ->
@@ -234,19 +232,12 @@ fun EditItemScreen(viewModel: EditItemViewModel, requestClose: (newSelectedItemI
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        var notes by rememberSyncedTextFieldValue(editableItem.notes)
-        FilteredTextField(
-            label = { Text(stringResource(R.string.label_notes)) },
-            keyboardOptions =
-                KeyboardOptions(keyboardCapitalization(R.string.keyboard_capitalization_notes)),
-            value = notes,
-            onCandidateValueChange = createOnCandidateValueChangeMaxLength(maxNotesLength),
+        NotesTextField(
+            modelState = editableItem.notes,
             onValueChange = {
-                notes = it
                 viewModel.setUiContentEditableItem(editableItem.copy(notes = it.text))
             },
             enabled = saveStatus.isNotBusy(),
-            modifier = Modifier.fillMaxWidth(),
         )
 
         if (originalItem.id != 0L) {

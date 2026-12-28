@@ -1,7 +1,10 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
 package app.zornslemma.mypricelog.data
 
 import android.content.Context
 import android.util.Log
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
@@ -11,12 +14,17 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.Upsert
+import androidx.room.migration.AutoMigrationSpec
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
+import app.zornslemma.mypricelog.app.setShoppingListEntrySequenceId
 import app.zornslemma.mypricelog.debug.DebugFlags
 import app.zornslemma.mypricelog.debug.myCheck
 import app.zornslemma.mypricelog.debug.myRequire
 import app.zornslemma.mypricelog.domain.Repository
+import java.time.Instant
 import java.util.concurrent.Executors
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -24,12 +32,23 @@ import kotlinx.coroutines.flow.map
 private const val TAG = "RepositoryImpl"
 
 const val DB_NAME = "main.db"
-const val DB_VERSION = 1
+const val DB_VERSION = 2
+
+// version 1: initial version (DataSet, Item, Source, PriceEntity, PriceHistory)
+// version 2: added ShoppingListEntry
 
 @Database(
     entities =
-        [DataSet::class, Item::class, Source::class, PriceEntity::class, PriceHistory::class],
+        [
+            DataSet::class,
+            Item::class,
+            Source::class,
+            PriceEntity::class,
+            PriceHistory::class,
+            ShoppingListEntry::class,
+        ],
     version = DB_VERSION,
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = AppDatabase.Migration1To2::class)],
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -43,6 +62,14 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun priceDao(): PriceDao
 
     abstract fun priceHistoryDao(): PriceHistoryDao
+
+    abstract fun shoppingListEntryDao(): ShoppingListEntryDao
+
+    class Migration1To2 : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            setShoppingListEntrySequenceId(db)
+        }
+    }
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -136,6 +163,11 @@ interface PriceDao {
         itemId: Long,
     ): Flow<List<PriceWithItemEntity>>
 
+    @Query(
+        "SELECT price.*, item.default_unit FROM price JOIN item ON price.item_id = item.id WHERE price.item_id IN (SELECT item_id FROM shopping_list_entry WHERE data_set_id = :dataSetId)"
+    )
+    fun getPricesForShoppingListEntries(dataSetId: Long): Flow<List<PriceWithItemEntity>>
+
     @Query("SELECT COUNT(*) FROM price WHERE item_id = :itemId")
     fun countPricesForItem(itemId: Long): Flow<Long>
 
@@ -166,6 +198,32 @@ interface PriceHistoryDao {
     suspend fun deleteById(priceHistoryId: Long): Int
 }
 
+@Dao
+interface ShoppingListEntryDao {
+    @Upsert suspend fun upsert(price: ShoppingListEntry): Long
+
+    @Query("SELECT * FROM shopping_list_entry WHERE data_set_id = :dataSetId")
+    fun getAllShoppingListEntries(dataSetId: Long): Flow<List<ShoppingListEntry>>
+
+    @Query("SELECT COUNT(*) FROM shopping_list_entry WHERE data_set_id = :dataSetId")
+    fun countShoppingListEntriesForDataSet(dataSetId: Long): Flow<Long>
+
+    @Query(
+        "UPDATE shopping_list_entry SET custom_name = (SELECT name FROM item WHERE id = :itemId), item_id = null, modified_at = :modifiedAt WHERE item_id = :itemId"
+    )
+    fun convertItemReferencesToCustomNames(itemId: Long, modifiedAt: Long): Int
+
+    @Query("DELETE FROM shopping_list_entry WHERE id = :shoppingListEntryId")
+    suspend fun deleteShoppingListEntryById(shoppingListEntryId: Long): Int
+
+    @Query("DELETE FROM shopping_list_entry WHERE data_set_id = :dataSetId AND done = true")
+    suspend fun deleteDoneShoppingListEntries(dataSetId: Long): Int
+}
+
+// ENHANCE: A lot of these functions take redundant dataSetIds and I am not sure this has ever
+// actually caught a bug. It may be better to remove these parameters, and that may also (but
+// probably isn't necessary to justify it) help to simplify the data flow of some callers as they
+// may no longer need to pass dataSet(Id) around just to make these calls.
 class RepositoryImpl(
     private val db: AppDatabase,
     private val dataSetDao: DataSetDao,
@@ -173,6 +231,7 @@ class RepositoryImpl(
     private val sourceDao: SourceDao,
     private val priceDao: PriceDao,
     private val priceHistoryDao: PriceHistoryDao,
+    private val shoppingListEntryDao: ShoppingListEntryDao,
 ) : Repository {
     override fun getAllDataSets(): Flow<List<DataSet>> = dataSetDao.getAllDataSets()
 
@@ -180,6 +239,9 @@ class RepositoryImpl(
 
     override fun getAllSources(dataSetId: Long): Flow<List<Source>> =
         sourceDao.getAllSources(dataSetId)
+
+    override fun getAllShoppingListEntries(dataSetId: Long): Flow<List<ShoppingListEntry>> =
+        shoppingListEntryDao.getAllShoppingListEntries(dataSetId)
 
     override fun getPricesForItem(dataSetId: Long, itemId: Long): Flow<List<Price>> =
         priceDao.getPriceWithItemEntityForItem(dataSetId = dataSetId, itemId = itemId).map { list ->
@@ -192,8 +254,10 @@ class RepositoryImpl(
         sourceId: Long,
     ): Flow<List<PriceHistory>> = priceHistoryDao.getPriceHistory(dataSetId, itemId, sourceId)
 
-    override fun countPriceHistory(dataSetId: Long, itemId: Long, sourceId: Long) =
-        priceHistoryDao.countPriceHistory(dataSetId, itemId, sourceId)
+    override fun getPricesForShoppingListEntries(dataSetId: Long): Flow<List<Price>> =
+        priceDao.getPricesForShoppingListEntries(dataSetId).map { list ->
+            list.map { it.toDomain() }
+        }
 
     override fun countItemsForDataSet(dataSetId: Long): Flow<Long> =
         itemDao.countItemsForDataSet(dataSetId)
@@ -201,10 +265,16 @@ class RepositoryImpl(
     override fun countSourcesForDataSet(dataSetId: Long): Flow<Long> =
         sourceDao.countSourcesForDataSet(dataSetId)
 
+    override fun countShoppingListEntriesForDataSet(dataSetId: Long): Flow<Long> =
+        shoppingListEntryDao.countShoppingListEntriesForDataSet(dataSetId)
+
     override fun countPricesForItem(itemId: Long): Flow<Long> = priceDao.countPricesForItem(itemId)
 
     override fun countPricesForSource(sourceId: Long): Flow<Long> =
         priceDao.countPricesForSource(sourceId)
+
+    override fun countPriceHistory(dataSetId: Long, itemId: Long, sourceId: Long) =
+        priceHistoryDao.countPriceHistory(dataSetId, itemId, sourceId)
 
     override suspend fun updateOrInsertDataSet(dataSet: DataSet): Long = dataSetDao.upsert(dataSet)
 
@@ -212,13 +282,17 @@ class RepositoryImpl(
 
     override suspend fun updateOrInsertSource(source: Source): Long = sourceDao.upsert(source)
 
-    override suspend fun deleteDataSetById(dataSetId: Long): Int = dataSetDao.deleteById(dataSetId)
-
-    override suspend fun deleteItemById(itemId: Long): Int = itemDao.deleteById(itemId)
-
-    override suspend fun deleteSourceById(sourceId: Long): Int = sourceDao.deleteById(sourceId)
-
-    override suspend fun deletePriceById(priceId: Long): Int = priceDao.deleteById(priceId)
+    override suspend fun updateOrInsertShoppingListEntry(
+        shoppingListEntry: ShoppingListEntry
+    ): Long {
+        // It's tempting to enforce this on the database via a check constraint but Room doesn't
+        // support this natively so we'd have to give up the safety of letting it handle things for
+        // us. So we just do it here instead.
+        myRequire((shoppingListEntry.itemId == null) != (shoppingListEntry.customName == null)) {
+            "ShoppingListEntry must have exactly one of itemId and customName non-null but we have $shoppingListEntry"
+        }
+        return shoppingListEntryDao.upsert(shoppingListEntry)
+    }
 
     override suspend fun updateOrInsertPrice(price: Price): Long {
         var priceId: Long = 0
@@ -311,4 +385,26 @@ class RepositoryImpl(
             priceHistoryDao.deleteById(priceHistoryToDelete.id)
         }
     }
+
+    override suspend fun deleteDataSetById(dataSetId: Long): Int = dataSetDao.deleteById(dataSetId)
+
+    override suspend fun deleteItemByIdPreservingShoppingList(itemId: Long): Int =
+        db.withTransaction {
+            shoppingListEntryDao.convertItemReferencesToCustomNames(
+                itemId = itemId,
+                Instant.now().toEpochMilli(),
+            )
+
+            itemDao.deleteById(itemId)
+        }
+
+    override suspend fun deleteSourceById(sourceId: Long): Int = sourceDao.deleteById(sourceId)
+
+    override suspend fun deleteShoppingListEntryById(shoppingListEntryId: Long): Int =
+        shoppingListEntryDao.deleteShoppingListEntryById(shoppingListEntryId)
+
+    override suspend fun deleteDoneShoppingListEntries(dataSetId: Long): Int =
+        shoppingListEntryDao.deleteDoneShoppingListEntries(dataSetId)
+
+    override suspend fun deletePriceById(priceId: Long): Int = priceDao.deleteById(priceId)
 }

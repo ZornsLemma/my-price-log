@@ -39,13 +39,13 @@ import androidx.navigation.compose.rememberNavController
 import app.zornslemma.mypricelog.R
 import app.zornslemma.mypricelog.app.MyApplication
 import app.zornslemma.mypricelog.app.safeRestartApp
+import app.zornslemma.mypricelog.data.EditableShoppingListEntry
 import app.zornslemma.mypricelog.data.backupDatabase
 import app.zornslemma.mypricelog.data.restoreDatabase
 import app.zornslemma.mypricelog.data.toEditable
 import app.zornslemma.mypricelog.debug.myRequire
-import app.zornslemma.mypricelog.domain.SettingsRepository
-import app.zornslemma.mypricelog.domain.dataStore
-import app.zornslemma.mypricelog.ui.common.setSelectedDataSetIdAsync
+import app.zornslemma.mypricelog.ui.common.findExistingShoppingListEntry
+import app.zornslemma.mypricelog.ui.common.setSelectedDataSetIdKeepingSourceAsync
 import app.zornslemma.mypricelog.ui.common.setSelectedItemIdAsync
 import app.zornslemma.mypricelog.ui.common.setSelectedSourceIdAsync
 import app.zornslemma.mypricelog.ui.components.SharedViewModel
@@ -59,14 +59,21 @@ import app.zornslemma.mypricelog.ui.screens.edititem.EditItemScreenStaticContent
 import app.zornslemma.mypricelog.ui.screens.edititem.EditItemViewModel
 import app.zornslemma.mypricelog.ui.screens.editprice.EditPriceScreen
 import app.zornslemma.mypricelog.ui.screens.editprice.EditPriceViewModel
+import app.zornslemma.mypricelog.ui.screens.editshoppinglistentry.EditShoppingListEntryScreen
+import app.zornslemma.mypricelog.ui.screens.editshoppinglistentry.EditShoppingListEntryViewModel
+import app.zornslemma.mypricelog.ui.screens.editshoppinglistentry.SELECTED_SHOPPING_LIST_ITEM
 import app.zornslemma.mypricelog.ui.screens.editsource.EditSourceScreen
 import app.zornslemma.mypricelog.ui.screens.editsource.EditSourceViewModel
 import app.zornslemma.mypricelog.ui.screens.home.HomeScreen
 import app.zornslemma.mypricelog.ui.screens.home.HomeViewModel
+import app.zornslemma.mypricelog.ui.screens.home.SHOPPING_LIST_ENTRY_ID_TO_HIGHLIGHT
 import app.zornslemma.mypricelog.ui.screens.legal.LegalScreen
 import app.zornslemma.mypricelog.ui.screens.selectdataset.SelectDataSetViewModel
 import app.zornslemma.mypricelog.ui.screens.selectitem.SelectItemScreenStaticContent
 import app.zornslemma.mypricelog.ui.screens.selectitem.SelectItemViewModel
+import app.zornslemma.mypricelog.ui.screens.selectshoppinglistitem.Mode
+import app.zornslemma.mypricelog.ui.screens.selectshoppinglistitem.SelectShoppingListItemScreen
+import app.zornslemma.mypricelog.ui.screens.selectshoppinglistitem.SelectShoppingListItemViewModel
 import app.zornslemma.mypricelog.ui.screens.selectsource.SelectSourceScreenStaticContent
 import app.zornslemma.mypricelog.ui.screens.selectsource.SelectSourceViewModel
 import app.zornslemma.mypricelog.ui.screens.settings.SettingsScreen
@@ -143,11 +150,6 @@ fun AppNavigation() {
         )
 
     NavHost(navController = navController, startDestination = "home") {
-        // I think these are fairly standard values, and Android's system level support for tweaking
-        // animation speeds mean there's no need to allow these to be tweakable via Settings.
-        val tweenDurationMillisEnter = 300
-        val tweenDurationMillisExit = 250
-
         // ENHANCE: It might be good to look at adding a fade to some of these animations - maybe a
         // fade added to the "top" screen and perhaps a fade added to the "bottom" screen as well. I
         // don't think it's a huge deal and it is "correct", but the border on the incoming screen
@@ -196,44 +198,89 @@ fun AppNavigation() {
             popEnterTransition = { EnterTransition.None },
         ) { backStackEntry ->
             val locale = LocalConfiguration.current.locales[0]
-            val viewModel =
+            val homeViewModel =
                 viewModel<HomeViewModel>(backStackEntry, factory = AppViewModelProvider.Factory)
-            LaunchedEffect(locale) { viewModel.updateLocale(locale) }
             HomeScreen(
                 sharedViewModel,
-                viewModel,
+                homeViewModel,
+                homeViewModel.priceComparisonTabStateHolder,
+                homeViewModel.shoppingListTabStateHolder,
                 navController,
-                onEditPriceClick = { uiContent ->
-                    sharedViewModel.setEditPriceScreenInitialUiContent(uiContent, locale)
+                onPriceComparisonEditPriceClick = { uiContent, userUnitPriceDenominator ->
+                    sharedViewModel.setEditPriceScreenInitialUiContentFromPriceComparison(
+                        uiContent,
+                        userUnitPriceDenominator,
+                        locale,
+                    )
+                    navController.navigate("editPrice")
+                },
+                onShoppingListEditPriceClick = {
+                    shoppingListUiContent,
+                    item,
+                    price,
+                    augmentedPriceList ->
+                    sharedViewModel.setEditPriceScreenInitialUiContentFromShoppingList(
+                        shoppingListUiContent,
+                        item,
+                        price,
+                        augmentedPriceList,
+                        locale,
+                    )
                     navController.navigate("editPrice")
                 },
                 onItemSearchClick = { uiContent ->
                     sharedViewModel.setSelectItemScreenInitialUiContent(uiContent)
                     navController.navigate("selectItem/select")
                 },
-                onViewHistoryClick = { uiContent ->
-                    // We navigate giving this ID triplet instead of the price ID here, so that if a
-                    // price gets deleted, we can still see the full history (and we can tell where
-                    // deletions occurred by discontinuities in the price ID, albeit we won't know
-                    // the precise time they happened).
-                    sharedViewModel.setViewPriceHistoryScreenInitialUiContent(uiContent)
+                onViewHistoryClick = { uiContent, userUnitPriceDenominator ->
+                    sharedViewModel.setViewPriceHistoryScreenInitialUiContent(
+                        uiContent,
+                        userUnitPriceDenominator,
+                    )
                     navController.navigate(route = "viewPriceHistory")
                 },
-                onSelectDataSetClick = { uiContent ->
+                onEditDataSetsClick = { uiContent ->
                     sharedViewModel.setSelectDataSetScreenContent(uiContent)
                     navController.navigate("selectDataSet")
                 },
-                onSelectItemClick = { uiContent ->
+                onEditItemsClick = { uiContent ->
                     sharedViewModel.setSelectItemScreenInitialUiContent(uiContent)
                     navController.navigate("selectItem/edit")
                 },
-                onSelectSourceClick = { uiContent ->
+                onEditSourcesClick = { uiContent ->
                     sharedViewModel.setSelectSourceScreenInitialUiContent(uiContent)
                     navController.navigate(
                         "selectSource/${uiContent.dataSet!!.id}/${uiContent.dataSet.name}"
                     )
                 },
                 onSettingsClick = { navController.navigate("settings") },
+                onShoppingListAddClick = { homeScreenUiContent, shoppingListUiContent ->
+                    // !! is justified here as we shouldn't be invoked if there's no data set.
+                    sharedViewModel.setSelectShoppingListItemScreenInitialUiContent(
+                        homeScreenUiContent.dataSet!!,
+                        homeScreenUiContent.itemList,
+                        shoppingListUiContent?.sortedShoppingListEntryList?.map {
+                            it.shoppingListEntry
+                        } ?: emptyList(),
+                        null,
+                        homeScreenUiContent.settings.shoppingListAddOpensEditDialog,
+                    )
+                    navController.navigate("addShoppingListEntry")
+                },
+                onEditShoppingListEntryClick = { uiContent, shoppingListEntry ->
+                    // !! is justified here as we shouldn't be invoked if there's no data set.
+                    sharedViewModel.setEditShoppingListEntryScreenInitialUiContent(
+                        shoppingListEntry.toEditable(uiContent.dataSet!!.id),
+                        uiContent.dataSet!!,
+                        uiContent.itemList,
+                        openedFromAddFlow = false,
+                    )
+                    navController.navigate("editShoppingListEntry")
+                },
+                onShoppingListEntryClick = { shoppingListUiContent, itemId ->
+                    // !! is OK because we can't have a list entry to click on without a data set.
+                    setSelectedItemIdAsync(context, shoppingListUiContent.dataSet!!.id, itemId)
+                },
             )
         }
 
@@ -443,7 +490,6 @@ fun AppNavigation() {
                 buildViewModel = { app, handle ->
                     EditPriceViewModel(
                         app.repository,
-                        SettingsRepository(app.dataStore),
                         handle,
                         sharedViewModel.editPriceScreenInitialUiContent?.editablePrice,
                         sharedViewModel.editPriceScreenInitialUiContent?.staticContent,
@@ -487,7 +533,11 @@ fun AppNavigation() {
                         if (newSelectedDataSetId == null) {
                             navController.popBackStack()
                         } else {
-                            setSelectedDataSetIdAsync(context, newSelectedDataSetId)
+                            setSelectedDataSetIdKeepingSourceAsync(
+                                context,
+                                newSelectedDataSetId,
+                                (context.applicationContext as MyApplication).repository,
+                            )
                             navController.popBackStack("home", inclusive = false)
                         }
                     },
@@ -594,11 +644,12 @@ fun AppNavigation() {
                         handle,
                         sharedViewModel.viewPriceHistoryScreenInitialUiContent?.let {
                             ViewPriceHistoryScreenStaticContent(
+                                it.settings,
                                 it.dataSet,
                                 it.item,
                                 it.source,
                                 it.price,
-                                it.autoUnitPriceDenominator,
+                                it.initialUnitPriceDenominator,
                             )
                         },
                     )
@@ -608,7 +659,7 @@ fun AppNavigation() {
                     sharedViewModel,
                     viewModel,
                     requestClose = { navController.popBackStack() },
-                    requestEditAsNew = { priceHistory ->
+                    requestEditAsNew = { priceHistory, initialUnitPriceDenominator ->
                         // ENHANCE: There might be some value into copying priceHistory.id onto the
                         // EditablePrice here (and from there onto PriceEntity/PriceHistory if the
                         // user saves it, so there's be a nullable "based_on_price_history_id"
@@ -621,11 +672,12 @@ fun AppNavigation() {
                         // price? Oh, I rolled back to a historical price which didn't have them
                         // either.")
 
-                        sharedViewModel.setEditPriceScreenInitialUiContent(
+                        sharedViewModel.setEditPriceScreenInitialUiContentFromPriceHistory(
+                            viewModel.uiContent.staticContent.settings,
                             viewModel.uiContent.staticContent.dataSet,
                             viewModel.uiContent.staticContent.item,
                             viewModel.uiContent.staticContent.source,
-                            viewModel.uiContent.staticContent.autoUnitPriceDenominator,
+                            initialUnitPriceDenominator,
                             editablePrice =
                                 priceHistory.toEditable(
                                     // It's important we provide the current price ID, since we must
@@ -640,6 +692,197 @@ fun AppNavigation() {
                         )
                         navController.navigate("editPrice")
                     },
+                )
+            }
+        }
+
+        // Shopping list routes. There are two pickers and one add-or-edit form:
+        // - "addShoppingListEntry": the add-flow picker (Mode.ADD). Entered from the home-screen
+        // FAB
+        //   and slides in from the right, like the other picker screens.
+        // - "editShoppingListEntry": the add-or-edit form, reached either from that picker or on
+        // its
+        //   own from a list item's overflow menu. Slides up as a dialog in both cases.
+        // - "selectShoppingListItem": the picker for changing the item on an existing entry
+        //   (Mode.SELECT); slides in from the right as a sibling of the form.
+        // ENHANCE: "addShoppingListEntry" is a slight misnomer - it is the add-flow picker, not an
+        // add operation (the add/edit happens on the form). A clearer name would be something like
+        // "selectShoppingListItemToAdd", but renaming the flow root is a wider change than it
+        // looks.
+        composable(
+            "addShoppingListEntry",
+            enterTransition = { slideLeftTransition() },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { slideRightTransition() },
+        ) { backStackEntry ->
+            ScreenWithViewModel<SelectShoppingListItemViewModel>(
+                backStackEntry = backStackEntry,
+                clearUiContent = {
+                    sharedViewModel.selectShoppingListItemScreenInitialUiContent = null
+                },
+                buildViewModel = { app, handle ->
+                    SelectShoppingListItemViewModel(
+                        app.repository,
+                        handle,
+                        sharedViewModel.selectShoppingListItemScreenInitialUiContent
+                            ?.editableShoppingListEntry,
+                        sharedViewModel.selectShoppingListItemScreenInitialUiContent?.staticContent,
+                    )
+                },
+            ) { viewModel ->
+                SelectShoppingListItemScreen(
+                    sharedViewModel,
+                    viewModel,
+                    requestClose = { shoppingListEntryId ->
+                        if (shoppingListEntryId != null) {
+                            val savedStateHandle =
+                                navController.previousBackStackEntry?.savedStateHandle
+                            savedStateHandle?.set(
+                                SHOPPING_LIST_ENTRY_ID_TO_HIGHLIGHT,
+                                shoppingListEntryId,
+                            )
+                        }
+                        navController.popBackStack()
+                    },
+                    // When the "edit items when adding" setting is enabled, picking an item hands
+                    // off to the edit dialog (which only persists on save) rather than adding it
+                    // immediately. When disabled, onItemSelected stays null and the screen saves
+                    // directly as before.
+                    onItemSelected =
+                        if (viewModel.uiContent.staticContent.shoppingListAddOpensEditDialog) {
+                            { itemId, customName ->
+                                val existingShoppingListEntry =
+                                    findExistingShoppingListEntry(
+                                        viewModel.uiContent.staticContent.itemList,
+                                        viewModel.uiContent.staticContent.shoppingListEntryList,
+                                        itemId,
+                                        customName,
+                                    )
+                                val editableShoppingListEntry =
+                                    existingShoppingListEntry?.toEditable(
+                                        viewModel.uiContent.staticContent.dataSet.id
+                                    )
+                                        ?: EditableShoppingListEntry.forNew(
+                                            viewModel.uiContent.staticContent.dataSet.id,
+                                            itemId,
+                                            customName,
+                                        )
+                                sharedViewModel.setEditShoppingListEntryScreenInitialUiContent(
+                                    editableShoppingListEntry,
+                                    viewModel.uiContent.staticContent.dataSet,
+                                    viewModel.uiContent.staticContent.itemList,
+                                    openedFromAddFlow = true,
+                                )
+                                navController.navigate("editShoppingListEntry")
+                            }
+                        } else {
+                            null
+                        },
+                    mode = Mode.ADD,
+                )
+            }
+        }
+
+        composable(
+            "editShoppingListEntry",
+            enterTransition = { slideUpTransition() },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { slideDownTransition() },
+        ) { backStackEntry ->
+            ScreenWithViewModel<EditShoppingListEntryViewModel>(
+                backStackEntry = backStackEntry,
+                clearUiContent = {
+                    sharedViewModel.editShoppingListEntryScreenInitialUiContent = null
+                },
+                buildViewModel = { app, handle ->
+                    EditShoppingListEntryViewModel(
+                        app.repository,
+                        handle,
+                        sharedViewModel.editShoppingListEntryScreenInitialUiContent
+                            ?.editableShoppingListEntry,
+                        sharedViewModel.editShoppingListEntryScreenInitialUiContent?.staticContent,
+                    )
+                },
+            ) { viewModel ->
+                EditShoppingListEntryScreen(
+                    navController,
+                    sharedViewModel,
+                    viewModel,
+                    requestClose = { shoppingListEntryId ->
+                        if (
+                            shoppingListEntryId != null &&
+                                viewModel.uiContent.staticContent.openedFromAddFlow
+                        ) {
+                            // This edit was launched from the "add to shopping list" flow, so
+                            // return to the home screen and highlight the entry that was just
+                            // saved.
+                            navController
+                                .getBackStackEntry("home")
+                                .savedStateHandle[SHOPPING_LIST_ENTRY_ID_TO_HIGHLIGHT] =
+                                shoppingListEntryId
+                            navController.popBackStack("home", inclusive = false)
+                        } else {
+                            // The user dismissed the screen without saving, or this was a normal
+                            // edit launched from the list. onRequestHighlight() performs a more
+                            // restricted variant of the sort of thing other screens might do here.
+                            navController.popBackStack()
+                        }
+                    },
+                    onEditShoppingListEntryItem = {
+                        navController.navigate("selectShoppingListItem")
+                    },
+                    // ENHANCE: Just possibly, if the name of an item is changed, we should arrange
+                    // for onRequestHighlight (renamed, of course) to be called. That said, this is
+                    // not necessary as it won't change the item's position, and editing the name to
+                    // make substantial non-typo-fixing changes is a bit of an odd thing to do as
+                    // well.
+                    onRequestHighlight = { shoppingListEntryId ->
+                        val savedStateHandle =
+                            navController.previousBackStackEntry?.savedStateHandle
+                        savedStateHandle?.set(
+                            SHOPPING_LIST_ENTRY_ID_TO_HIGHLIGHT,
+                            shoppingListEntryId,
+                        )
+                    },
+                )
+            }
+        }
+
+        composable(
+            "selectShoppingListItem",
+            enterTransition = { slideLeftTransition() },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { slideRightTransition() },
+        ) { backStackEntry ->
+            ScreenWithViewModel<SelectShoppingListItemViewModel>(
+                backStackEntry = backStackEntry,
+                clearUiContent = {
+                    sharedViewModel.selectShoppingListItemScreenInitialUiContent = null
+                },
+                buildViewModel = { app, handle ->
+                    SelectShoppingListItemViewModel(
+                        app.repository,
+                        handle,
+                        sharedViewModel.selectShoppingListItemScreenInitialUiContent
+                            ?.editableShoppingListEntry,
+                        sharedViewModel.selectShoppingListItemScreenInitialUiContent?.staticContent,
+                    )
+                },
+            ) { viewModel ->
+                SelectShoppingListItemScreen(
+                    sharedViewModel,
+                    viewModel,
+                    requestClose = { navController.popBackStack() },
+                    onItemSelected = { itemId, customName ->
+                        val savedStateHandle =
+                            navController.previousBackStackEntry?.savedStateHandle
+                        savedStateHandle?.set(SELECTED_SHOPPING_LIST_ITEM, itemId to customName)
+                        navController.popBackStack()
+                    },
+                    mode = Mode.SELECT,
                 )
             }
         }
@@ -720,7 +963,7 @@ object AppViewModelProvider {
         initializer<HomeViewModel> {
             val app =
                 this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as MyApplication
-            HomeViewModel(app.repository, app)
+            HomeViewModel(app.repository, createSavedStateHandle(), app)
         }
         initializer<SettingsViewModel> {
             val app =

@@ -116,8 +116,8 @@
     <string name="title_edit_data_set">Modifier la catégorie</string>
     <string name="title_delete_data_set">Supprimer la catégorie?</string>
     <string name="title_delete_data_set_and_associated_data">Supprimer la catégorie, les produits, les magasins et les prix?</string>
-    <string name="message_delete_data_set_no_associated_data">Cette catégorie n\'est associée à aucun produit, magasin ou prix, donc la supprimer n\'aura aucun impact.</string>
-    <string name="message_delete_data_set_associated_data">Supprimer cette catégorie effacera également les produits, magasins et prix qui lui sont associés. Il ne sera pas possible de revenir en arrière.</string>
+    <string name="message_delete_data_set_no_associated_data">Cette catégorie n\'est associée à aucun produit, magasin, prix ou liste de courses, donc la supprimer n\'aura aucun impact.</string>
+    <string name="message_delete_data_set_associated_data">Supprimer cette catégorie effacera également les produits, magasins, prix et liste de courses qui lui sont associés. Il ne sera pas possible de revenir en arrière.</string>
     <string name="label_currency">Devise</string>
     <string name="label_measurement_units">Unité de mesure</string>
     <string name="button_delete_collection">Supprimer la catégorie</string>
@@ -136,10 +136,10 @@
     <string name="supporting_text_back_up_your_data_to_a_file">Sauvegardez vos données dans un fichier pour les mettre en sécurité</string>
     <string name="title_restore">Restaurer</string>
     <string name="supporting_text_replace_all_data_with_a_backup">Remplacer toutes les données par celles d\'une sauvegarde que vous avez effectuée auparavant</string>
-    <string name="supporting_text_stale_price_threshold">Les prix caducs (confirmés après le nombre de jours en question) sont ajustés à l\'inflation lorsque comparés entre magasins.</string>
+    <string name="supporting_text_stale_price_threshold">Les prix caducs (confirmés il y a plus du nombre de jours indiqué) sont ajustés à l\'inflation lorsque comparés entre magasins.</string>
     <string name="suffix_days">jours</string>
     <string name="supporting_text_must_be_positive">Doit être positif</string>
-    <string name="supporting_text_ancient_price_threshold">Les anciens prix (confirmés après le nombre de jours en question) sont ignorés dans la classification des prix comme bon/correct/mauvais.</string>
+    <string name="supporting_text_ancient_price_threshold">Les anciens prix (confirmés il y a plus du nombre de jours indiqué) sont ignorés dans la classification des prix comme bon/correct/mauvais.</string>
     <string name="supporting_text_must_be_no_greater_than_365">Doit être inférieur ou égal à 365</string>
     <string name="supporting_text_must_be_a_whole_number">Doit être un nombre entier</string>
     <string name="supporting_text_must_be_zero_or_greater">Doit être supérieur ou égal à zéro</string>
@@ -240,5 +240,61 @@
     <plurals name="supporting_text_no_more_than_x_decimal_places_allowed">
         <item quantity="one">Seul %1$d chiffre après la virgule est accepté</item>
         <item quantity="other">Seuls %1$d chiffres après la virgule sont acceptés</item>
+    </plurals>
+
+    <string name="demo_groceries_shopping_list_cola_notes">J\'en ai besoin de plus que d\'habitude pour la fête d\'anniversaire de Kitty</string>
+    <string name="demo_groceries_shopping_list_anchovies">Anchois</string>
+    <string name="demo_groceries_shopping_list_anchovies_notes">Je n\'en achète habituellement pas, mais Kitty en veut sur sa pizza d\'anniversaire</string>
+
+    <string name="button_low_priority">Faible</string>
+    <string name="button_medium_priority">Moyenne</string>
+    <string name="button_high_priority">Élevée</string>
+
+    <string name="title_low_priority">Priorité faible</string>
+    <string name="title_medium_priority">Priorité moyenne</string>
+    <string name="title_high_priority">Priorité élevée</string>
+
+    <string name="label_prices">Prix</string>
+    <string name="label_shopping_list">Liste de courses</string>
+    <string name="label_priority">Priorité</string>
+
+    <string name="title_edit_shopping_list_item">Modifier l\'article de la liste de courses</string>
+    <string name="title_add_shopping_list_item">Ajouter un article à la liste de courses</string>
+    <string name="content_description_add_to_shopping_list">Ajouter à la liste de courses</string>
+
+    <string name="menu_item_edit_price">Modifier le prix</string>
+    <string name="menu_item_edit_list_item">Modifier l\'article</string>
+    <string name="menu_item_delete_list_item">Supprimer l\'article</string>
+
+    <string name="title_delete_item_from_list">Supprimer l\'article de la liste ?</string>
+    <string name="message_action_cannot_be_undone">Cette action ne peut pas être annulée.</string>
+    <string name="message_shopping_list_is_empty">La liste est vide. Utilisez le bouton d\'ajout en bas à droite pour ajouter quelque chose.</string>
+
+    <string name="title_delete_crossed_off_items">Supprimer les articles cochés ?</string>
+    <string name="message_following_items_will_be_deleted">Les articles suivants seront supprimés :</string>
+    <plurals name="message_x_crossed_off_items_will_be_deleted">
+        <item quantity="one">%1$d article coché sera supprimé.</item>
+        <item quantity="other">%1$d articles cochés seront supprimés.</item>
+    </plurals>
+
+    <string name="title_add_to_shopping_list">Ajouter à la liste de courses</string>
+    <string name="title_select_shopping_list_item">Sélectionner un article de la liste de courses</string>
+    <string name="label_search_or_type_anything">Rechercher ou saisir n\'importe quoi</string>
+    <string name="message_add_custom">Ajouter « %1$s »</string>
+    <string name="message_use_custom">Utiliser « %1$s »</string>
+    <string name="title_shopping_list">Liste de courses</string>
+
+    <string name="supporting_text_show_prices_and_shopping_list_tabs">Afficher les onglets des prix et de la liste de courses</string>
+    <string name="supporting_text_show_prices_only">Afficher uniquement les prix</string>
+
+    <string name="title_source_selection_across_data_sets">Sélection du magasin dans toutes les catégories</string>
+    <string name="supporting_text_source_selection_across_data_sets">La sélection d\'un magasin s\'applique à toutes les catégories où il est présent</string>
+    <string name="supporting_text_source_selection_across_data_sets_off">La sélection du magasin s\'applique uniquement à la catégorie actuelle</string>
+
+    <string name="measure_price_for">99,99 € pour</string>
+
+    <plurals name="message_x_items_crossed_off">
+        <item quantity="one">%1$d article coché</item>
+        <item quantity="other">%1$d articles cochés</item>
     </plurals>
 </resources>

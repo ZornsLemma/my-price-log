@@ -1,0 +1,7 @@
+- Ajout d'une liste de courses (facultative).
+
+- Ajout d'une option permettant d'appliquer la sélection du magasin à toutes les collections.
+
+- Les modifications du dénominateur du prix unitaire affiché dans les écrans de modification du prix et d'historique des prix ne sont plus répercutées sur l'écran d'accueil.
+
+- Divers ajustements mineurs et corrections de bugs.

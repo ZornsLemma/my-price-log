@@ -1,0 +1,7 @@
+- Add (optional) shopping list.
+
+- Add option to have store selection apply to all collections.
+
+- Don't propagate changes to the displayed unit price denominator on the edit price and view price history screens back up to the home screen.
+
+- Miscellaneous minor tweaks and bug fixes.
